@@ -200,10 +200,10 @@ export default function PosSalesPage() {
       </div>
 
       {/* Sales Table Card */}
-      <div className="rounded-3xl border border-[#32190D]/10 bg-white overflow-hidden shadow-sm">
-        <div className="overflow-x-auto">
+      <div className="rounded-3xl border border-[#32190D]/10 bg-white overflow-hidden shadow-sm flex flex-col">
+        <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#FAF6EE] text-[#32190D] font-serif border-b border-[#32190D]/10">
+            <thead className="bg-[#FAF6EE] text-[#32190D] font-serif border-b border-[#32190D]/10 sticky top-0 z-10">
               <tr>
                 <th className="px-5 py-3.5 font-bold uppercase tracking-wider text-[11px]">
                   Receipt #

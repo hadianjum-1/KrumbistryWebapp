@@ -8,6 +8,13 @@ export const metadata: Metadata = {
   title: "KRUMBISTRY Bake Shop | Luxury in Every Bite",
   description:
     "Thoughtfully crafted cakes, pastries, brownies, cupcakes and sweet treats. Luxury in every bite at KRUMBISTRY Bake Shop.",
+  icons: {
+    icon: [
+      { url: "/logo.svg", type: "image/svg+xml" },
+    ],
+    shortcut: "/logo.svg",
+    apple: "/logo.svg",
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

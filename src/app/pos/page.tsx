@@ -821,7 +821,7 @@ export default function POSPage() {
           onClose={() => setActiveReceipt(null)}
         />
       )}
-      <TrialPaymentPopup
+      {/* <TrialPaymentPopup
   isOwner={true}
   trialEndDate="2026-11-27T23:59:59+05:00"
   onPaymentClick={() => {
@@ -829,7 +829,7 @@ export default function POSPage() {
     console.info("KRUMBISTRY POS: Contact the developer for payment instructions.");
   }}
   paymentCompleted={false}
-/>
+/> */}
     </div>
    
   );
