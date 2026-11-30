@@ -44,6 +44,9 @@ export default function POSPage() {
 
   // Discount
   const [discount, setDiscount] = useState<number>(0);
+  const [discountPercent, setDiscountPercent] = useState<number | null>(null);
+  const [discountType, setDiscountType] = useState<"PERCENTAGE" | "FIXED">("PERCENTAGE");
+  const [customPercentInput, setCustomPercentInput] = useState<string>("");
   const [discountReason, setDiscountReason] = useState<string>("");
   const [showDiscountModal, setShowDiscountModal] = useState(false);
 
@@ -557,9 +560,11 @@ export default function POSPage() {
               <button
                 type="button"
                 onClick={() => setShowDiscountModal(true)}
-                className="text-[11px] font-semibold text-[#8C6219] hover:underline"
+                className="text-[11px] font-semibold text-[#8C6219] hover:underline cursor-pointer"
               >
-                {discount > 0 ? "Edit Discount" : "+ Add Discount"}
+                {discount > 0
+                  ? `Edit Discount (${discountPercent ? `${discountPercent}%` : "PKR"})`
+                  : "+ Add Discount"}
               </button>
               {discount > 0 && (
                 <span className="font-semibold text-red-600">
@@ -593,63 +598,185 @@ export default function POSPage() {
 
       {/* Discount Modal */}
       {showDiscountModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl border border-gray-100">
-            <h3 className="font-serif text-lg font-bold text-[#32190D] mb-1">
-              Apply Order Discount
-            </h3>
-            <p className="text-xs text-[#806E5D] mb-4">
-              Enter discount amount in PKR (subject to staff role permission).
-            </p>
-
-            <div className="space-y-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-gray-100">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div>
-                <label className="text-xs font-semibold text-[#32190D] block mb-1">
-                  Discount Amount (Rs.)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max={subtotal}
-                  value={discount || ""}
-                  onChange={(e) => setDiscount(Number(e.target.value))}
-                  placeholder="e.g. 200"
-                  className="w-full rounded-xl border border-gray-300 p-2.5 text-sm focus:border-[#D6A64B] focus:outline-none"
-                />
+                <h3 className="font-serif text-lg font-bold text-[#32190D]">
+                  Apply Order Discount
+                </h3>
+                <p className="text-xs text-[#806E5D]">
+                  Current Order Subtotal: <strong className="text-[#32190D]">Rs. {subtotal.toLocaleString()}</strong>
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setShowDiscountModal(false)}
+                className="text-gray-400 hover:text-gray-600 text-sm font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Tab Selector: Percentage vs Fixed Amount */}
+            <div className="mt-4 flex rounded-xl bg-gray-100 p-1">
+              <button
+                type="button"
+                onClick={() => setDiscountType("PERCENTAGE")}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  discountType === "PERCENTAGE"
+                    ? "bg-white text-[#32190D] shadow-xs"
+                    : "text-gray-500 hover:text-gray-900"
+                }`}
+              >
+                Percentage (%)
+              </button>
+              <button
+                type="button"
+                onClick={() => setDiscountType("FIXED")}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  discountType === "FIXED"
+                    ? "bg-white text-[#32190D] shadow-xs"
+                    : "text-gray-500 hover:text-gray-900"
+                }`}
+              >
+                Fixed Amount (PKR)
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              {discountType === "PERCENTAGE" ? (
+                <div>
+                  <label className="text-xs font-bold text-[#32190D] block mb-2">
+                    Quick Percentage
+                  </label>
+                  <div className="grid grid-cols-4 gap-2 mb-3">
+                    {[5, 10, 15, 20].map((pct) => {
+                      const isSelected = discountPercent === pct && !customPercentInput;
+                      return (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() => {
+                            setDiscountPercent(pct);
+                            setCustomPercentInput("");
+                            const calculated = Math.round((subtotal * pct) / 100);
+                            setDiscount(calculated);
+                          }}
+                          className={`py-2 rounded-xl text-xs font-bold transition-all border ${
+                            isSelected
+                              ? "bg-[#32190D] text-[#F8F3E9] border-[#32190D] shadow-xs"
+                              : "bg-[#FAF6EE] text-[#32190D] border-[#D6A64B]/30 hover:border-[#D6A64B]"
+                          }`}
+                        >
+                          {pct}%
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-[#806E5D] block mb-1">
+                      Or Custom Percentage (%)
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min="1"
+                        max="100"
+                        placeholder="e.g. 12 or 25"
+                        value={customPercentInput}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setCustomPercentInput(val);
+                          const num = parseFloat(val);
+                          if (!isNaN(num) && num > 0) {
+                            setDiscountPercent(num);
+                            const calculated = Math.min(subtotal, Math.round((subtotal * num) / 100));
+                            setDiscount(calculated);
+                          } else {
+                            setDiscountPercent(null);
+                            setDiscount(0);
+                          }
+                        }}
+                        className="w-full rounded-xl border border-gray-300 p-2.5 pr-8 text-sm focus:border-[#D6A64B] focus:outline-none"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">
+                        %
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label className="text-xs font-semibold text-[#32190D] block mb-1">
+                    Discount Amount (Rs.)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max={subtotal}
+                    value={discount || ""}
+                    onChange={(e) => {
+                      setDiscountPercent(null);
+                      setCustomPercentInput("");
+                      setDiscount(Math.min(subtotal, Number(e.target.value)));
+                    }}
+                    placeholder="e.g. 200"
+                    className="w-full rounded-xl border border-gray-300 p-2.5 text-sm focus:border-[#D6A64B] focus:outline-none"
+                  />
+                </div>
+              )}
+
+              {/* Live Calculated Impact */}
+              {discount > 0 && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs flex justify-between items-center text-amber-900">
+                  <span>
+                    Discount Applied:{" "}
+                    <strong>
+                      {discountPercent ? `${discountPercent}% off` : "Custom PKR"}
+                    </strong>
+                  </span>
+                  <span className="font-mono font-bold text-red-700">
+                    - Rs. {discount.toLocaleString()}
+                  </span>
+                </div>
+              )}
 
               <div>
                 <label className="text-xs font-semibold text-[#32190D] block mb-1">
-                  Reason / Notes
+                  Reason / Notes (Optional)
                 </label>
                 <input
                   type="text"
                   value={discountReason}
                   onChange={(e) => setDiscountReason(e.target.value)}
-                  placeholder="e.g. Regular VIP guest, promotional courtesy"
+                  placeholder="e.g. Regular VIP guest, courtesy discount"
                   className="w-full rounded-xl border border-gray-300 p-2.5 text-sm focus:border-[#D6A64B] focus:outline-none"
                 />
               </div>
             </div>
 
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="mt-6 flex justify-end gap-2 pt-3 border-t border-gray-100">
               <button
                 type="button"
                 onClick={() => {
                   setDiscount(0);
+                  setDiscountPercent(null);
+                  setCustomPercentInput("");
                   setDiscountReason("");
                   setShowDiscountModal(false);
                 }}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-500 hover:bg-gray-100"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-500 hover:bg-gray-100 transition-colors"
               >
-                Remove
+                Clear Discount
               </button>
               <button
                 type="button"
                 onClick={() => setShowDiscountModal(false)}
-                className="px-5 py-2 rounded-xl bg-[#32190D] text-white text-xs font-semibold hover:bg-[#D6A64B] hover:text-[#32190D]"
+                className="px-6 py-2 rounded-xl bg-[#32190D] text-white text-xs font-semibold hover:bg-[#D6A64B] hover:text-[#32190D] transition-colors"
               >
-                Apply
+                Apply Discount
               </button>
             </div>
           </div>

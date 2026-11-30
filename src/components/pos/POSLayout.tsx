@@ -56,37 +56,34 @@ export default function POSLayout({ children }: POSLayoutProps) {
         .catch((err) => console.warn("SW register non-fatal:", err));
     }
 
-    // Load active staff session from server or local storage
+    // Fast check: Read cached local staff first so the UI never blocks or shows empty
+    const localStaffStr = localStorage.getItem("krumbistry_pos_active_staff");
+    if (localStaffStr) {
+      try {
+        const parsed = JSON.parse(localStaffStr);
+        if (parsed?.name) {
+          setCurrentStaff(parsed);
+        }
+      } catch {}
+    } else {
+      router.push("/pos/login");
+      return;
+    }
+
+    // Verify session with server asynchronously
     fetch("/api/pos/auth/me")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.authenticated && data.staff) {
           setCurrentStaff(data.staff);
-        } else {
-          // Check local session
-          const localStaff = localStorage.getItem("krumbistry_pos_active_staff");
-          if (localStaff) {
-            try {
-              setCurrentStaff(JSON.parse(localStaff));
-            } catch {
-              router.push("/pos/login");
-            }
-          } else {
-            router.push("/pos/login");
-          }
+          localStorage.setItem("krumbistry_pos_active_staff", JSON.stringify(data.staff));
+        } else if (data && !data.authenticated) {
+          localStorage.removeItem("krumbistry_pos_active_staff");
+          router.push("/pos/login");
         }
       })
       .catch(() => {
-        const localStaff = localStorage.getItem("krumbistry_pos_active_staff");
-        if (localStaff) {
-          try {
-            setCurrentStaff(JSON.parse(localStaff));
-          } catch {
-            router.push("/pos/login");
-          }
-        } else {
-          router.push("/pos/login");
-        }
+        // Network/offline: keep localStaff if available
       });
 
     // Check pending sales count in IndexedDB (relaxed interval, only when active)
