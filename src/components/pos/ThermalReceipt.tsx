@@ -64,7 +64,7 @@ function printThermalReceiptInIframe(receiptHtml: string) {
     <html>
       <head>
         <meta charset="utf-8" />
-        <title>Receipt</title>
+        <title>Receipt - KRUMBISTRY</title>
         <style>
           @page {
             size: 80mm auto;
@@ -82,26 +82,106 @@ function printThermalReceiptInIframe(receiptHtml: string) {
             color: #000000;
             font-family: 'Courier New', Courier, monospace;
             font-size: 11px;
-            line-height: 1.25;
+            line-height: 1.3;
             margin: 0 auto;
-            padding: 2mm 1mm 4mm 1mm;
+            padding: 2mm 1.5mm 4mm 1.5mm;
           }
-          .receipt-box {
+          .receipt-header {
+            text-align: center;
+            padding-bottom: 8px;
+          }
+          .receipt-brand {
+            font-family: Georgia, serif;
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 2px;
+          }
+          .receipt-tagline {
+            font-family: Arial, sans-serif;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+          }
+          .receipt-subinfo {
+            font-size: 9.5px;
+            color: #222;
+            line-height: 1.35;
+          }
+          .receipt-divider {
+            border-bottom: 1px dashed #444;
+          }
+          .receipt-section {
+            padding: 6px 0;
+          }
+          .receipt-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
+            margin-bottom: 2px;
+          }
+          .receipt-row:last-child {
+            margin-bottom: 0;
+          }
+          .receipt-meta {
+            font-size: 10px;
+          }
+          .items-table {
             width: 100%;
+            border-collapse: collapse;
           }
-          .text-center { text-align: center; }
-          .text-right { text-align: right; }
-          .font-bold { font-weight: bold; }
-          .font-serif { font-family: serif; }
-          .uppercase { text-transform: uppercase; }
-          .border-dashed { border-bottom: 1px dashed #555; }
-          .py-1 { padding-top: 4px; padding-bottom: 4px; }
-          .py-2 { padding-top: 6px; padding-bottom: 6px; }
-          .flex-between { display: flex; justify-content: space-between; align-items: baseline; }
-          .items-table { width: 100%; border-collapse: collapse; margin-top: 4px; }
-          .items-table th { border-bottom: 1px solid #333; font-weight: bold; font-size: 10px; padding: 3px 0; text-align: left; }
-          .items-table td { padding: 3px 0; font-size: 11px; vertical-align: top; }
-          .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 38mm; }
+          .items-table th {
+            border-bottom: 1px solid #222;
+            font-weight: 700;
+            font-size: 10px;
+            padding: 0 0 4px 0;
+            text-align: left;
+          }
+          .items-table td {
+            padding: 4px 0 2px 0;
+            font-size: 10.5px;
+            vertical-align: top;
+          }
+          .item-name {
+            padding-right: 4px;
+            word-break: break-word;
+          }
+          .item-note {
+            font-size: 9px;
+            font-style: italic;
+            color: #333;
+            padding-top: 1px;
+          }
+          .receipt-totals {
+            font-size: 11px;
+          }
+          .receipt-grand-total {
+            font-size: 13px;
+            font-weight: 700;
+            padding-top: 5px;
+            margin-top: 4px;
+            border-top: 1px solid #222;
+          }
+          .receipt-payment {
+            font-size: 10px;
+          }
+          .receipt-footer {
+            padding-top: 8px;
+            text-align: center;
+            font-size: 9.5px;
+            line-height: 1.4;
+          }
+          .receipt-thanks {
+            font-family: Georgia, serif;
+            font-style: italic;
+            font-size: 11px;
+            margin-bottom: 2px;
+          }
+          .font-bold { font-weight: 700; }
         </style>
       </head>
       <body>
@@ -186,65 +266,90 @@ export default function ThermalReceipt({
         </div>
 
         {/* Preview Area on Screen */}
-        <div className="overflow-y-auto p-6 text-black bg-stone-100/60 flex justify-center">
+        <div className="overflow-y-auto p-5 sm:p-6 text-black bg-stone-100/80 flex justify-center">
           <div
             ref={receiptContainerRef}
-            className="receipt-box font-mono text-[12px] leading-tight text-black w-[74mm] bg-white p-4 shadow-sm border border-stone-200 rounded-sm"
+            className="w-full max-w-[320px] bg-white px-5 py-5 font-mono text-[12px] leading-snug text-black shadow-md border border-stone-200 rounded-md"
           >
             {/* Bakery Brand Header */}
-            <div className="text-center pb-3 border-dashed">
-              <h2 className="text-lg font-bold tracking-wider font-serif uppercase">
+            <div className="receipt-header receipt-divider text-center pb-3 border-b border-dashed border-stone-400">
+              <h2 className="receipt-brand text-xl font-bold tracking-wider font-serif uppercase text-black">
                 KRUMBISTRY
               </h2>
-              <p className="text-[10px] font-sans font-semibold tracking-widest text-gray-700 uppercase">
+              <p className="receipt-tagline text-[10px] font-sans font-semibold tracking-widest text-stone-700 uppercase mt-0.5">
                 Bake Shop · Luxury in Every Bite
               </p>
-              <p className="text-[10px] text-gray-600 mt-1">
+              <p className="receipt-subinfo text-[10px] text-stone-600 mt-1.5">
                 {receipt.branch || "Prime Tower's, Warsak Rd, Peshawar"}
               </p>
-              <p className="text-[10px] text-gray-600">
+              <p className="receipt-subinfo text-[10px] text-stone-600">
                 Tel: +92 304 9491501 · hello@krumbistry.com
               </p>
             </div>
 
             {/* Receipt Meta */}
-            <div className="py-2 text-[10px] border-dashed space-y-1">
-              <div className="flex-between">
-                <span>Receipt: <strong>{receipt.receiptNumber}</strong></span>
-                <span>{receipt.deviceCode}</span>
+            <div className="receipt-section receipt-meta receipt-divider py-2.5 text-[11px] border-b border-dashed border-stone-400 space-y-1">
+              <div className="receipt-row flex items-baseline justify-between gap-2">
+                <span>
+                  Receipt: <strong className="font-bold">{receipt.receiptNumber}</strong>
+                </span>
+                <span className="shrink-0">{receipt.deviceCode}</span>
               </div>
-              <div className="flex-between">
+              <div className="receipt-row flex items-baseline justify-between gap-2">
                 <span>Date: {formattedDate}</span>
               </div>
-              <div className="flex-between">
+              <div className="receipt-row flex items-baseline justify-between gap-2">
                 <span>Cashier: {receipt.cashierName}</span>
-                {receipt.isOffline && <span className="font-bold">[OFFLINE]</span>}
+                {receipt.isOffline && (
+                  <span className="font-bold shrink-0">[OFFLINE]</span>
+                )}
               </div>
               {receipt.customerName && receipt.customerName !== "Walk-in Customer" && (
-                <div className="flex-between">
+                <div className="receipt-row flex items-baseline justify-between gap-2">
                   <span>Customer: {receipt.customerName}</span>
                 </div>
               )}
             </div>
 
             {/* Itemized Table */}
-            <div className="py-2 border-dashed">
-              <table className="items-table">
+            <div className="receipt-section receipt-divider py-2.5 border-b border-dashed border-stone-400">
+              <table className="items-table w-full border-collapse text-left">
                 <thead>
-                  <tr>
-                    <th style={{ width: "45%" }}>Item</th>
-                    <th style={{ width: "15%", textAlign: "center" }}>Qty</th>
-                    <th style={{ width: "20%", textAlign: "right" }}>Price</th>
-                    <th style={{ width: "20%", textAlign: "right" }}>Total</th>
+                  <tr className="border-b border-stone-800 text-[10px] font-bold uppercase">
+                    <th className="pb-1.5 pr-1 font-bold" style={{ width: "46%" }}>
+                      Item
+                    </th>
+                    <th className="pb-1.5 text-center font-bold" style={{ width: "14%" }}>
+                      Qty
+                    </th>
+                    <th className="pb-1.5 text-right font-bold" style={{ width: "20%" }}>
+                      Price
+                    </th>
+                    <th className="pb-1.5 text-right font-bold" style={{ width: "20%" }}>
+                      Total
+                    </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-stone-100">
                   {receipt.items.map((item, idx) => (
-                    <tr key={idx}>
-                      <td className="truncate">{item.name}</td>
-                      <td style={{ textAlign: "center" }}>{item.quantity}</td>
-                      <td style={{ textAlign: "right" }}>{item.unitPrice.toLocaleString()}</td>
-                      <td style={{ textAlign: "right", fontWeight: "bold" }}>{item.totalPrice.toLocaleString()}</td>
+                    <tr key={idx} className="text-[11px] align-top">
+                      <td className="item-name py-1.5 pr-1.5 font-medium break-words">
+                        <div>{item.name}</div>
+                        {item.notes && (
+                          <div className="item-note text-[9.5px] italic text-stone-500 mt-0.5">
+                            * {item.notes}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-1.5 text-center whitespace-nowrap">
+                        {item.quantity}
+                      </td>
+                      <td className="py-1.5 text-right whitespace-nowrap">
+                        {item.unitPrice.toLocaleString()}
+                      </td>
+                      <td className="py-1.5 text-right font-bold whitespace-nowrap">
+                        {item.totalPrice.toLocaleString()}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -252,63 +357,80 @@ export default function ThermalReceipt({
             </div>
 
             {/* Financial Totals */}
-            <div className="py-2 border-dashed space-y-1 text-[11px]">
-              <div className="flex-between">
+            <div className="receipt-section receipt-totals receipt-divider py-2.5 border-b border-dashed border-stone-400 space-y-1 text-[11.5px]">
+              <div className="receipt-row flex items-baseline justify-between gap-2">
                 <span>Subtotal:</span>
-                <span>Rs. {receipt.subtotal.toLocaleString()}</span>
+                <span className="whitespace-nowrap">
+                  Rs. {receipt.subtotal.toLocaleString()}
+                </span>
               </div>
 
               {receipt.discount > 0 && (
-                <div className="flex-between text-red-700">
-                  <span>Discount {receipt.discountReason ? `(${receipt.discountReason})` : ""}:</span>
-                  <span>- Rs. {receipt.discount.toLocaleString()}</span>
+                <div className="receipt-row flex items-baseline justify-between gap-2 text-red-700">
+                  <span>
+                    Discount{receipt.discountReason ? ` (${receipt.discountReason})` : ""}:
+                  </span>
+                  <span className="whitespace-nowrap">
+                    - Rs. {receipt.discount.toLocaleString()}
+                  </span>
                 </div>
               )}
 
               {receipt.tax > 0 && (
-                <div className="flex-between">
+                <div className="receipt-row flex items-baseline justify-between gap-2">
                   <span>Tax:</span>
-                  <span>Rs. {receipt.tax.toLocaleString()}</span>
+                  <span className="whitespace-nowrap">
+                    Rs. {receipt.tax.toLocaleString()}
+                  </span>
                 </div>
               )}
 
-              <div className="flex-between text-[13px] font-bold pt-1" style={{ borderTop: "1px solid #333" }}>
+              <div className="receipt-row receipt-grand-total flex items-baseline justify-between gap-2 text-[13.5px] font-bold pt-1.5 mt-1.5 border-t border-stone-800">
                 <span>GRAND TOTAL:</span>
-                <span>Rs. {receipt.total.toLocaleString()}</span>
+                <span className="whitespace-nowrap">
+                  Rs. {receipt.total.toLocaleString()}
+                </span>
               </div>
             </div>
 
             {/* Payment Details */}
-            <div className="py-2 border-dashed space-y-1 text-[10px]">
-              <div className="flex-between">
+            <div className="receipt-section receipt-payment receipt-divider py-2.5 border-b border-dashed border-stone-400 space-y-1 text-[11px]">
+              <div className="receipt-row flex items-baseline justify-between gap-2">
                 <span>Payment Method:</span>
-                <span className="font-bold">{receipt.paymentMethod.replace(/_/g, " ")}</span>
+                <span className="font-bold whitespace-nowrap">
+                  {receipt.paymentMethod.replace(/_/g, " ")}
+                </span>
               </div>
 
-              {receipt.paymentMethod === "CASH" && receipt.amountReceived !== undefined && (
-                <>
-                  <div className="flex-between">
-                    <span>Cash Tendered:</span>
-                    <span>Rs. {receipt.amountReceived.toLocaleString()}</span>
-                  </div>
-                  <div className="flex-between font-bold">
-                    <span>Change Returned:</span>
-                    <span>Rs. {(receipt.change ?? 0).toLocaleString()}</span>
-                  </div>
-                </>
-              )}
+              {receipt.paymentMethod === "CASH" &&
+                receipt.amountReceived !== undefined && (
+                  <>
+                    <div className="receipt-row flex items-baseline justify-between gap-2">
+                      <span>Cash Tendered:</span>
+                      <span className="whitespace-nowrap">
+                        Rs. {receipt.amountReceived.toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="receipt-row flex items-baseline justify-between gap-2 font-bold">
+                      <span>Change Returned:</span>
+                      <span className="whitespace-nowrap">
+                        Rs. {(receipt.change ?? 0).toLocaleString()}
+                      </span>
+                    </div>
+                  </>
+                )}
             </div>
 
             {/* Footer Message */}
-            <div className="pt-3 text-center text-[10px] text-gray-700 space-y-1">
-              <p className="font-serif italic">
+            <div className="receipt-footer pt-3 text-center text-[10px] text-stone-700 space-y-1">
+              <p className="receipt-thanks font-serif italic text-[11.5px] text-black">
                 Thank you for visiting KRUMBISTRY!
               </p>
               <p>Handcrafted Artisanal Perfection</p>
-              <p className="text-[9px] text-gray-500">
+              <p className="text-[9.5px] text-stone-500">
                 Returns accepted within 2 hours with this receipt.
               </p>
-              <p className="font-mono text-[9px] text-gray-400 pt-0.5">
+              <p className="font-mono text-[9.5px] text-stone-400 pt-0.5">
                 www.krumbistry.com
               </p>
             </div>
