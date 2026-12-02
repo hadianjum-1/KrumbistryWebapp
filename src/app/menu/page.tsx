@@ -27,18 +27,21 @@ type SortOption = "featured" | "price-asc" | "price-desc" | "newest";
 export default function MenuPage() {
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [categories, setCategories] = useState<Category[]>(initialCategories);
-  const [selectedCategory, setSelectedCategory] = useState<string>(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      return params.get("category") || "all";
-    }
-    return "all";
-  });
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("featured");
   const [addedProductId, setAddedProductId] = useState<string | null>(null);
 
   const { addToCart } = useCart();
+
+  // Sync ?category= query param on client mount (avoids SSR/client hydration mismatch)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const cat = params.get("category");
+    if (cat) {
+      setSelectedCategory(cat);
+    }
+  }, []);
 
   // Sync live products and categories from database API
   useEffect(() => {

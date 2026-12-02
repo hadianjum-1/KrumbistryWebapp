@@ -107,6 +107,9 @@ export default function AdminOrdersPage() {
 
   const list = Array.isArray(orders) ? orders : [];
   const filteredOrders = list.filter((order) => {
+    // Strictly exclude POS counter orders from Admin Online Orders view
+    if (order.source === "POS") return false;
+
     const q = searchQuery.toLowerCase();
     const matchesSearch =
       (order.orderNumber ?? "").toLowerCase().includes(q) ||
@@ -215,9 +218,13 @@ export default function AdminOrdersPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div
+            className={`overflow-x-auto ${
+              filteredOrders.length > 10 ? "max-h-[640px] overflow-y-auto" : ""
+            }`}
+          >
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F8F3E9]/50 border-b border-[#32190D]/10 text-[#32190D]/70 font-semibold uppercase tracking-wider">
+              <thead className="bg-[#FAF6EE] border-b border-[#32190D]/10 text-[#32190D]/70 font-semibold uppercase tracking-wider sticky top-0 z-10">
                 <tr>
                   <th className="py-3 px-4">Order Ref</th>
                   <th className="py-3 px-4">Customer</th>

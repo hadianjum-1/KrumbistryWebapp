@@ -1,4 +1,4 @@
-import { OrderStatus, PaymentMethod, PaymentStatus, Prisma } from "@prisma/client";
+import { OrderSource, OrderStatus, PaymentMethod, PaymentStatus, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getSettings } from "@/services/settingsService";
 import { initialProducts } from "@/data/mockCatalog";
@@ -177,15 +177,19 @@ export async function createOrder(input: CreateOrderInput) {
 export async function getOrders(options?: {
   status?: string;
   search?: string;
+  source?: OrderSource;
   page?: number;
   limit?: number;
 }) {
   const page = options?.page || 1;
-  const limit = options?.limit || 20;
+  const limit = options?.limit || 100;
   const skip = (page - 1) * limit;
 
   try {
     const where: Prisma.OrderWhereInput = {};
+    if (options?.source) {
+      where.source = options.source;
+    }
     if (options?.status && options.status !== "ALL") {
       where.status = options.status as OrderStatus;
     }

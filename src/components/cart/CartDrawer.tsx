@@ -570,14 +570,14 @@ export default function CartDrawer() {
 
                   {/* Action buttons */}
                   <div className="space-y-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setViewMode("checkout")}
+                    <Link
+                      href="/checkout"
+                      onClick={closeCart}
                       className="w-full flex items-center justify-center gap-2 rounded-lg bg-[#32190D] py-3.5 text-xs font-semibold text-white hover:bg-[#432314] transition-colors shadow-sm cursor-pointer"
                     >
-                      <span>Proceed to Online Checkout</span>
+                      <span className="text-white">Proceed to Online Checkout</span>
                       <ArrowRight size={14} className="text-[#D6A64B]" />
-                    </button>
+                    </Link>
 
                     <button
                       type="button"
