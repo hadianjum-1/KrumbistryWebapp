@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { verifyPin, setPosSessionCookie, logAudit } from "@/lib/posAuth";
+import { checkRateLimit, getClientIp, resetRateLimit } from "@/lib/rateLimit";
 import { z } from "zod";
 
 const loginSchema = z.object({
@@ -22,9 +23,32 @@ export async function POST(request: NextRequest) {
     }
 
     const { pin, deviceCode, staffId } = parsed.data;
+    const cleanCode = (deviceCode || "").trim() || "POS-01";
+    const clientIp = getClientIp(request);
+    const rateLimitKey = `pos_login:${clientIp}:${cleanCode.toLowerCase()}`;
+
+    // Server-side brute-force protection: max 5 PIN attempts per 5 minutes
+    const rateLimit = checkRateLimit(rateLimitKey, {
+      maxAttempts: 5,
+      windowMs: 5 * 60 * 1000,
+    });
+
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Too many PIN attempts. Please wait ${rateLimit.retryAfterSeconds} seconds before trying again.`,
+          locked: true,
+          retryAfterSeconds: rateLimit.retryAfterSeconds,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
+      );
+    }
 
     // 1. Verify / Auto-Provision Device
-    const cleanCode = (deviceCode || "").trim() || "POS-01";
     let device = await db.device.findUnique({
       where: { deviceCode: cleanCode },
     });
@@ -105,7 +129,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 3. Set Session Cookie for App
+    // 3. Reset rate-limit bucket & set Session Cookie for App
+    resetRateLimit(rateLimitKey);
+
     await setPosSessionCookie({
       staffId: staffMember.id,
       name: staffMember.name,

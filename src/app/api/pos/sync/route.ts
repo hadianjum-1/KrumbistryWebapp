@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { logAudit } from "@/lib/posAuth";
+import { logAudit, requirePosSession } from "@/lib/posAuth";
 import { PosPaymentMethod, Prisma } from "@prisma/client";
 import { z } from "zod";
 
@@ -69,6 +69,8 @@ function mapToOrderPaymentMethod(posMethod: string): "CASH_ON_DELIVERY" | "BANK_
 
 export async function POST(request: NextRequest) {
   try {
+    const session = await requirePosSession();
+
     const body = await request.json();
     const parsed = syncBatchSchema.safeParse(body);
 
@@ -81,20 +83,16 @@ export async function POST(request: NextRequest) {
 
     const { deviceCode, transactions, registerMovements } = parsed.data;
 
-    // 1. Verify Device
-    const cleanCode = (deviceCode || "").trim();
+    // 1. Verify Device strictly (no wildcard fallback to arbitrary devices)
+    const cleanCode = (deviceCode || session.deviceCode || "").trim();
     let device = await db.device.findUnique({
       where: { deviceCode: cleanCode },
     });
 
     if (!device) {
-      // Fallback: check case-insensitive or any authorized device
       device = await db.device.findFirst({
         where: {
-          OR: [
-            { deviceCode: { equals: cleanCode, mode: "insensitive" } },
-            { status: "AUTHORIZED" },
-          ],
+          deviceCode: { equals: cleanCode, mode: "insensitive" },
         },
       });
     }
@@ -326,6 +324,13 @@ export async function POST(request: NextRequest) {
       failedTransactions,
     });
   } catch (error) {
+    const msg = error instanceof Error ? error.message : "Synchronization service error.";
+    if (msg === "UNAUTHORIZED" || msg === "FORBIDDEN") {
+      return NextResponse.json(
+        { success: false, error: msg },
+        { status: msg === "UNAUTHORIZED" ? 401 : 403 }
+      );
+    }
     console.error("POST /api/pos/sync fatal error:", error);
     return NextResponse.json(
       { success: false, error: "Synchronization service error." },

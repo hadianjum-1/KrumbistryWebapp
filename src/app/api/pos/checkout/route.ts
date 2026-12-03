@@ -340,6 +340,13 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
+    const msg = error instanceof Error ? error.message : "Failed to process sale.";
+    if (msg === "UNAUTHORIZED" || msg === "FORBIDDEN") {
+      return NextResponse.json(
+        { success: false, error: msg },
+        { status: msg === "UNAUTHORIZED" ? 401 : 403 }
+      );
+    }
     console.error("POS Checkout error:", error);
     return NextResponse.json(
       { success: false, error: "Failed to process sale. Please try again." },

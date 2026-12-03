@@ -15,11 +15,13 @@ export interface AdminSession {
 
 function getSecretKey(): string {
   const secret = process.env.AUTH_SECRET;
-  if (!secret || secret.length < 16) {
-    // Deterministic fallback for dev only; production requires AUTH_SECRET in env
-    return "krumbistry-default-development-secret-key-32b";
+  if (secret && secret.length >= 16) {
+    return secret;
   }
-  return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_SECRET environment variable must be configured in production (min 16 chars).");
+  }
+  return "krumbistry-default-development-secret-key-32b";
 }
 
 /**

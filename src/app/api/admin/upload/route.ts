@@ -5,6 +5,19 @@ import { db } from "@/lib/db";
 
 const MAX_FILE_SIZE = 8 * 1024 * 1024; // 8MB
 const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const ALLOWED_FOLDERS = new Set([
+  "krumbistry/products",
+  "krumbistry/categories",
+  "krumbistry/custom-orders",
+  "krumbistry/general",
+]);
+const DATA_URI_IMAGE_REGEX = /^data:image\/(jpeg|jpg|png|webp|gif);base64,([A-Za-z0-9+/=]+)$/;
+
+function sanitizeFolder(requested?: string | null): string {
+  if (!requested) return "krumbistry/products";
+  const cleaned = requested.trim();
+  return ALLOWED_FOLDERS.has(cleaned) ? cleaned : "krumbistry/products";
+}
 
 export async function POST(request: NextRequest) {
   const session = await getAdminSession();
@@ -22,7 +35,7 @@ export async function POST(request: NextRequest) {
       const formData = await request.formData();
       const file = formData.get("file") as File | null;
       const customFolder = formData.get("folder") as string | null;
-      if (customFolder) folder = customFolder;
+      folder = sanitizeFolder(customFolder);
 
       if (!file) {
         return NextResponse.json({ success: false, error: "No image file provided" }, { status: 400 });
@@ -43,11 +56,22 @@ export async function POST(request: NextRequest) {
       fileDataUri = `data:${file.type};base64,${buffer.toString("base64")}`;
     } else {
       const json = await request.json();
-      if (!json.file) {
-        return NextResponse.json({ success: false, error: "No image data provided" }, { status: 400 });
+      if (typeof json.file !== "string" || !DATA_URI_IMAGE_REGEX.test(json.file)) {
+        return NextResponse.json(
+          { success: false, error: "Unsupported image data format." },
+          { status: 400 }
+        );
+      }
+      const base64Body = json.file.split(",")[1] || "";
+      const decodedBytes = Math.floor((base64Body.length * 3) / 4);
+      if (decodedBytes > MAX_FILE_SIZE) {
+        return NextResponse.json(
+          { success: false, error: "File exceeds 8MB maximum size limit" },
+          { status: 400 }
+        );
       }
       fileDataUri = json.file;
-      if (json.folder) folder = json.folder;
+      folder = sanitizeFolder(typeof json.folder === "string" ? json.folder : null);
     }
 
     const upload = await uploadImageToCloudinary(fileDataUri, folder);

@@ -112,29 +112,32 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 3. Default bootstrap admin fallback for initial setup before seed
-    const defaultEmail = (process.env.ADMIN_EMAIL || "admin@krumbistry.com").toLowerCase();
-    const defaultPassword = process.env.ADMIN_INITIAL_PASSWORD || "Krumbistry@2026!";
+    // 3. Bootstrap admin fallback ONLY when explicitly configured via env and no DB admins exist
+    const envEmail = process.env.ADMIN_EMAIL?.toLowerCase().trim();
+    const envPassword = process.env.ADMIN_INITIAL_PASSWORD;
 
-    if (normalizedEmail === defaultEmail && password === defaultPassword) {
-      await recordSuccessfulLogin(normalizedEmail);
+    if (envEmail && envPassword && normalizedEmail === envEmail) {
+      const existingAdminCount = await db.admin.count().catch(() => 1);
+      if (existingAdminCount === 0 && password === envPassword) {
+        await recordSuccessfulLogin(normalizedEmail);
 
-      await setAdminSessionCookie({
-        adminId: "bootstrap-superadmin",
-        email: defaultEmail,
-        name: "KRUMBISTRY Master Administrator",
-        role: "SUPER_ADMIN",
-      });
-
-      return NextResponse.json({
-        success: true,
-        admin: {
-          id: "bootstrap-superadmin",
-          email: defaultEmail,
+        await setAdminSessionCookie({
+          adminId: "bootstrap-superadmin",
+          email: envEmail,
           name: "KRUMBISTRY Master Administrator",
           role: "SUPER_ADMIN",
-        },
-      });
+        });
+
+        return NextResponse.json({
+          success: true,
+          admin: {
+            id: "bootstrap-superadmin",
+            email: envEmail,
+            name: "KRUMBISTRY Master Administrator",
+            role: "SUPER_ADMIN",
+          },
+        });
+      }
     }
 
     // Failed login attempt for unknown or bootstrap

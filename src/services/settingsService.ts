@@ -11,7 +11,13 @@ export async function getSettings(forceRefresh = false): Promise<SiteSettings> {
   }
 
   try {
-    const records = await db.siteSetting.findMany();
+    const records = await db.siteSetting.findMany({
+      where: {
+        NOT: {
+          key: { startsWith: "auth_sec_" },
+        },
+      },
+    });
     if (records.length > 0) {
       const settingsMap: Record<string, string | number> = { ...defaultSettings };
       for (const rec of records) {

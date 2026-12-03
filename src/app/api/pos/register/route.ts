@@ -40,15 +40,10 @@ async function getOrProvisionDevice(deviceCode: string) {
 // GET current active register session for current device
 export async function GET(request: NextRequest) {
   try {
-    let session = null;
-    try {
-      session = await requirePosSession();
-    } catch {
-      // Allow read-only register status check
-    }
+    const session = await requirePosSession();
 
     const { searchParams } = new URL(request.url);
-    const rawDeviceCode = searchParams.get("deviceCode") || session?.deviceCode || "POS-01";
+    const rawDeviceCode = searchParams.get("deviceCode") || session.deviceCode || "POS-01";
     const device = await getOrProvisionDevice(rawDeviceCode);
 
     let activeSession = await db.posRegisterSession.findFirst({
@@ -108,7 +103,8 @@ export async function GET(request: NextRequest) {
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Error";
-    return NextResponse.json({ success: false, error: msg }, { status: 500 });
+    const status = msg === "UNAUTHORIZED" ? 401 : msg === "FORBIDDEN" ? 403 : 500;
+    return NextResponse.json({ success: false, error: msg }, { status });
   }
 }
 
@@ -122,12 +118,7 @@ const openRegisterSchema = z.object({
 // POST open register shift
 export async function POST(request: NextRequest) {
   try {
-    let session = null;
-    try {
-      session = await requirePosSession();
-    } catch {
-      // Handled via staffId fallback
-    }
+    const session = await requirePosSession();
 
     const body = await request.json();
     const parsed = openRegisterSchema.safeParse(body);
@@ -136,18 +127,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: "Invalid opening float." }, { status: 400 });
     }
 
-    const { deviceCode, openingCash, notes, staffId: customStaffId } = parsed.data;
+    const { deviceCode, openingCash, notes } = parsed.data;
     const device = await getOrProvisionDevice(deviceCode);
 
-    // Resolve staff member
-    let staffId = session?.staffId || customStaffId;
-    if (!staffId) {
-      const firstActiveStaff = await db.staff.findFirst({
-        where: { active: true },
-        select: { id: true },
-      });
-      staffId = firstActiveStaff?.id || "master";
-    }
+    // Always bind opened shift to the authenticated staff member
+    const staffId = session.staffId;
 
     // Check if session already open on this device
     const existing = await db.posRegisterSession.findFirst({

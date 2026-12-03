@@ -4,12 +4,7 @@ import { requirePosSession } from "@/lib/posAuth";
 
 export async function GET(request: NextRequest) {
   try {
-    let session = null;
-    try {
-      session = await requirePosSession();
-    } catch {
-      // Allow viewing POS sales history without blocking if session cookie is missing
-    }
+    const session = await requirePosSession();
     const { searchParams } = new URL(request.url);
 
     const search = searchParams.get("search") || undefined;
@@ -93,6 +88,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, sales: serializedSales });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Error";
-    return NextResponse.json({ success: false, error: msg }, { status: 401 });
+    const status = msg === "UNAUTHORIZED" ? 401 : msg === "FORBIDDEN" ? 403 : 500;
+    return NextResponse.json({ success: false, error: msg }, { status });
   }
 }

@@ -30,6 +30,16 @@ export async function GET(request: NextRequest) {
 
     const devices = await db.device.findMany({
       orderBy: { deviceCode: "asc" },
+      select: {
+        id: true,
+        deviceCode: true,
+        name: true,
+        branch: true,
+        status: true,
+        allowOffline: true,
+        registeredAt: true,
+        lastSyncAt: true,
+      },
     });
 
     return NextResponse.json({ success: true, staff, devices });

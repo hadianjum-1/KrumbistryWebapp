@@ -1,10 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { requirePosSession } from "@/lib/posAuth";
+import { getAdminSession } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
   try {
+    // Require authenticated POS staff session or Admin session before issuing offline credentials pack
+    let sessionDeviceCode: string | null = null;
+    try {
+      const posSession = await requirePosSession();
+      sessionDeviceCode = posSession.deviceCode;
+    } catch {
+      const adminSession = await getAdminSession();
+      if (!adminSession) {
+        return NextResponse.json(
+          { success: false, error: "Authentication required to download offline credentials." },
+          { status: 401 }
+        );
+      }
+    }
+
     const { searchParams } = new URL(request.url);
-    const rawDeviceCode = searchParams.get("deviceCode") || "POS-01";
+    const rawDeviceCode = sessionDeviceCode || searchParams.get("deviceCode") || "POS-01";
     const deviceCode = rawDeviceCode.trim() || "POS-01";
 
     let device = await db.device.findUnique({
@@ -14,31 +31,28 @@ export async function GET(request: NextRequest) {
     if (!device) {
       device = await db.device.findFirst({
         where: {
-          OR: [
-            { deviceCode: { equals: deviceCode, mode: "insensitive" } },
-            { status: "AUTHORIZED" },
-          ],
+          deviceCode: { equals: deviceCode, mode: "insensitive" },
         },
       });
     }
 
     if (!device) {
-      // Auto-provision so terminal can cache offline data
-      device = await db.device.create({
-        data: {
-          deviceCode,
-          name: deviceCode.toUpperCase().includes("POS") ? deviceCode : `Terminal ${deviceCode}`,
-          branch: "Main Bakery",
-          status: "AUTHORIZED",
-          allowOffline: true,
-          secretTokenHash: "auto-provisioned",
-        },
-      });
+      return NextResponse.json(
+        { success: false, error: "Authorized terminal not found." },
+        { status: 404 }
+      );
     }
 
     if (device.status === "REVOKED") {
       return NextResponse.json(
         { success: false, error: "Terminal is revoked by bakery management." },
+        { status: 403 }
+      );
+    }
+
+    if (!device.allowOffline) {
+      return NextResponse.json(
+        { success: false, error: "Offline mode is disabled for this terminal." },
         { status: 403 }
       );
     }

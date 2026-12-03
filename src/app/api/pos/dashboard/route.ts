@@ -4,15 +4,10 @@ import { requirePosSession } from "@/lib/posAuth";
 
 export async function GET(request: NextRequest) {
   try {
-    let session = null;
-    try {
-      session = await requirePosSession();
-    } catch {
-      // Allow read-only metrics access for dashboard display even if session is not yet authenticated
-    }
+    const session = await requirePosSession();
 
     const { searchParams } = new URL(request.url);
-    const rawDeviceCode = searchParams.get("deviceCode") || session?.deviceCode || "POS-01";
+    const rawDeviceCode = searchParams.get("deviceCode") || session.deviceCode || "POS-01";
     const cleanDeviceCode = rawDeviceCode.trim() || "POS-01";
 
     let device = await db.device.findUnique({

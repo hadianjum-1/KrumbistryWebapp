@@ -17,10 +17,13 @@ export interface PosStaffSession {
 
 function getSecretKey(): string {
   const secret = process.env.AUTH_SECRET;
-  if (!secret || secret.length < 16) {
-    return "krumbistry-pos-default-secret-key-32b";
+  if (secret && secret.length >= 16) {
+    return secret;
   }
-  return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("AUTH_SECRET environment variable must be configured in production (min 16 chars).");
+  }
+  return "krumbistry-pos-default-secret-key-32b";
 }
 
 /**
@@ -129,7 +132,8 @@ export async function getPosSession(): Promise<PosStaffSession | null> {
 }
 
 /**
- * Require valid POS session or throw
+ * Require valid POS session or throw.
+ * Also verifies live staff active status and device authorization.
  */
 export async function requirePosSession(allowedRoles?: StaffRole[]): Promise<PosStaffSession> {
   const session = await getPosSession();
@@ -141,7 +145,31 @@ export async function requirePosSession(allowedRoles?: StaffRole[]): Promise<Pos
     throw new Error("FORBIDDEN");
   }
 
-  return session;
+  // Verify staff is still active and device is not revoked
+  const [staff, device] = await Promise.all([
+    db.staff.findUnique({
+      where: { id: session.staffId },
+      select: { active: true, role: true },
+    }),
+    db.device.findUnique({
+      where: { deviceCode: session.deviceCode },
+      select: { status: true },
+    }),
+  ]);
+
+  if (!staff || !staff.active) {
+    throw new Error("UNAUTHORIZED");
+  }
+
+  if (device && device.status === "REVOKED") {
+    throw new Error("FORBIDDEN");
+  }
+
+  if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(staff.role)) {
+    throw new Error("FORBIDDEN");
+  }
+
+  return { ...session, role: staff.role };
 }
 
 /**
