@@ -92,6 +92,13 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ success: true, message: "Product deleted" });
   } catch (error: unknown) {
     console.error("DELETE /api/admin/products/[id] error:", error);
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? (error as { code: string }).code
+        : undefined;
+    if (code === "P2025") {
+      return NextResponse.json({ success: false, error: "Product not found" }, { status: 404 });
+    }
     return NextResponse.json(
       { success: false, error: "Failed to delete product" },
       { status: 500 }

@@ -80,9 +80,9 @@ function printThermalReceiptInIframe(receiptHtml: string) {
             max-width: 76mm;
             background: #ffffff;
             color: #000000;
-            font-family: 'Courier New', Courier, monospace;
+            font-family: Arial, Helvetica, sans-serif;
             font-size: 11px;
-            line-height: 1.3;
+            line-height: 1.35;
             margin: 0 auto;
             padding: 2mm 1.5mm 4mm 1.5mm;
           }
@@ -91,7 +91,7 @@ function printThermalReceiptInIframe(receiptHtml: string) {
             padding-bottom: 8px;
           }
           .receipt-brand {
-            font-family: Georgia, serif;
+            font-family: Arial, Helvetica, sans-serif;
             font-size: 17px;
             font-weight: 700;
             letter-spacing: 0.08em;
@@ -99,16 +99,16 @@ function printThermalReceiptInIframe(receiptHtml: string) {
             margin-bottom: 2px;
           }
           .receipt-tagline {
-            font-family: Arial, sans-serif;
+            font-family: Arial, Helvetica, sans-serif;
             font-size: 9px;
             font-weight: 700;
-            letter-spacing: 0.12em;
+            letter-spacing: 0.1em;
             text-transform: uppercase;
             margin-bottom: 4px;
           }
           .receipt-subinfo {
             font-size: 9.5px;
-            color: #222;
+            color: #000000;
             line-height: 1.35;
           }
           .receipt-divider {
@@ -176,8 +176,8 @@ function printThermalReceiptInIframe(receiptHtml: string) {
             line-height: 1.4;
           }
           .receipt-thanks {
-            font-family: Georgia, serif;
-            font-style: italic;
+            font-family: Arial, Helvetica, sans-serif;
+            font-weight: 700;
             font-size: 11px;
             margin-bottom: 2px;
           }
@@ -269,11 +269,12 @@ export default function ThermalReceipt({
         <div className="overflow-y-auto p-5 sm:p-6 text-black bg-stone-100/80 flex justify-center">
           <div
             ref={receiptContainerRef}
-            className="w-full max-w-[320px] bg-white px-5 py-5 font-mono text-[12px] leading-snug text-black shadow-md border border-stone-200 rounded-md"
+            style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
+            className="w-full max-w-[320px] bg-white px-5 py-5 text-[12px] leading-snug text-black shadow-md border border-stone-200 rounded-md"
           >
             {/* Bakery Brand Header */}
             <div className="receipt-header receipt-divider text-center pb-3 border-b border-dashed border-stone-400">
-              <h2 className="receipt-brand text-xl font-bold tracking-wider font-serif uppercase text-black">
+              <h2 className="receipt-brand text-xl font-bold tracking-wider uppercase text-black">
                 KRUMBISTRY
               </h2>
               <p className="receipt-tagline text-[10px] font-sans font-semibold tracking-widest text-stone-700 uppercase mt-0.5">
@@ -422,15 +423,15 @@ export default function ThermalReceipt({
             </div>
 
             {/* Footer Message */}
-            <div className="receipt-footer pt-3 text-center text-[10px] text-stone-700 space-y-1">
-              <p className="receipt-thanks font-serif italic text-[11.5px] text-black">
+            <div className="receipt-footer pt-3 text-center text-[10px] text-black space-y-1">
+              <p className="receipt-thanks font-bold text-[11.5px] text-black">
                 Thank you for visiting KRUMBISTRY!
               </p>
               <p>Handcrafted Artisanal Perfection</p>
-              <p className="text-[9.5px] text-stone-500">
+              <p className="text-[9.5px] text-stone-700">
                 Returns accepted within 2 hours with this receipt.
               </p>
-              <p className="font-mono text-[9.5px] text-stone-400 pt-0.5">
+              <p className="text-[9.5px] text-stone-600 pt-0.5">
                 www.krumbistry.com
               </p>
             </div>

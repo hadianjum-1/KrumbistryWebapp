@@ -259,6 +259,21 @@ export async function updateProduct(
 
 export async function deleteProduct(id: string): Promise<boolean> {
   invalidateProductsCache();
-  await db.product.delete({ where: { id } });
+
+  await db.$transaction(async (tx) => {
+    // Clean up stock movements (which use onDelete: Restrict) before deleting the product
+    await tx.stockMovement.deleteMany({
+      where: { productId: id },
+    });
+
+    // Ensure order items are unlinked cleanly (preserving historical order records)
+    await tx.orderItem.updateMany({
+      where: { productId: id },
+      data: { productId: null },
+    });
+
+    await tx.product.delete({ where: { id } });
+  });
+
   return true;
 }
