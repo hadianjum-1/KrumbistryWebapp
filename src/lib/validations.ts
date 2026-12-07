@@ -47,6 +47,8 @@ export const orderItemInputSchema = z.object({
     (val) => (typeof val === "string" ? parseInt(val, 10) : val),
     z.number().int().min(1, "Quantity must be at least 1").max(50)
   ),
+  variantId: z.string().max(100).optional(),
+  variantLabel: z.string().max(100).optional(),
   notes: z.preprocess(
     (val) => (typeof val === "string" && val.trim() ? val.trim() : undefined),
     z.string().max(500).optional()
@@ -114,6 +116,23 @@ export const newsletterSchema = z.object({
 export const adminLoginSchema = z.object({
   email: z.string().email("Valid admin email is required"),
   password: z.string().min(6, "Password must be at least 6 characters"),
+});
+
+export const productVariantSchema = z.object({
+  id: z.string().min(1).max(60),
+  label: z.string().trim().min(1, "Variant label is required").max(80),
+  price: z.preprocess((val) => {
+    const n = Number(val);
+    return isNaN(n) ? 0 : Math.max(0, n);
+  }, z.number().min(0)),
+  salePrice: z.preprocess((val) => {
+    if (val === "" || val === null || val === undefined || Number(val) === 0) return null;
+    const n = Number(val);
+    return isNaN(n) ? null : Math.max(0, n);
+  }, z.number().min(0).nullable().optional()),
+  weight: z.string().trim().max(60).optional(),
+  servings: z.string().trim().max(60).optional(),
+  available: z.boolean().optional().default(true),
 });
 
 // Admin product mutation schema
@@ -199,6 +218,7 @@ export const productSchema = z.object({
     const n = parseInt(String(val), 10);
     return isNaN(n) ? 0 : n;
   }, z.number().int().default(0)),
+  variants: z.array(productVariantSchema).optional().default([]),
 });
 
 // Admin category mutation schema

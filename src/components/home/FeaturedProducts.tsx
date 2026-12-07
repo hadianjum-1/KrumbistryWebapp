@@ -8,7 +8,8 @@ import { Product } from "@/types";
 
 export default async function FeaturedProducts() {
   const allFeatured = await getProducts({ featured: true });
-  const featured: Product[] = (allFeatured.length > 0 ? allFeatured : []).slice(0, 4);
+  const fallbackAll = allFeatured.length === 0 ? await getProducts({ publishedOnly: true }) : [];
+  const featured: Product[] = (allFeatured.length > 0 ? allFeatured : fallbackAll).slice(0, 8);
 
   return (
     <section className="section featured-section" id="featured">
@@ -25,7 +26,12 @@ export default async function FeaturedProducts() {
 
         <div className="product-grid">
           {featured.map((product: Product, index: number) => {
-            const price = product.salePrice ?? product.price;
+            const hasVariants = Array.isArray(product.variants) && product.variants.length > 0;
+            const price = hasVariants
+              ? Math.min(
+                  ...product.variants!.map((v) => v.salePrice ?? v.price)
+                )
+              : product.salePrice ?? product.price;
 
             return (
               <article className="product-card" key={product.id}>
@@ -57,6 +63,7 @@ export default async function FeaturedProducts() {
                     </h3>
                     <p>{product.shortDescription}</p>
                     <span className="block mt-1 font-semibold text-xs text-[#32190D]">
+                      {hasVariants ? "From " : ""}
                       {siteSettings.currencySymbol} {price.toLocaleString()}
                     </span>
                   </div>

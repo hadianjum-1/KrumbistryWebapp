@@ -1,5 +1,5 @@
 import { siteSettings } from "@/config/site";
-import { Product } from "@/types";
+import { Product, ProductVariant } from "@/types";
 
 /**
  * Clean phone number for WhatsApp URLs (digits only)
@@ -24,15 +24,19 @@ export function getWhatsAppUrl(message: string, customPhone?: string): string {
 export function getProductOrderWhatsAppUrl(
   product: Product,
   quantity = 1,
-  notes?: string
+  notes?: string,
+  variant?: ProductVariant
 ): string {
+  const unitPrice = variant
+    ? variant.salePrice ?? variant.price
+    : product.salePrice ?? product.price;
   const lines = [
     `Hello ${siteSettings.bakeryName}!`,
     "",
     `I would like to place an order for:`,
-    `*${product.name}*`,
+    `*${product.name}*${variant ? ` (${variant.label})` : ""}`,
     `Quantity: ${quantity}`,
-    `Price: ${siteSettings.currencySymbol} ${(product.price * quantity).toLocaleString()}`,
+    `Price: ${siteSettings.currencySymbol} ${(unitPrice * quantity).toLocaleString()}`,
   ];
 
   if (notes) {

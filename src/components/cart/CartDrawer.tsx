@@ -62,9 +62,13 @@ export default function CartDrawer() {
 
   const handleWhatsAppOrder = () => {
     const bagItems = items.map((item) => ({
-      name: item.product.name,
+      name: item.selectedVariant
+        ? `${item.product.name} (${item.selectedVariant.label})`
+        : item.product.name,
       quantity: item.quantity,
-      price: item.product.salePrice ?? item.product.price,
+      price: item.selectedVariant
+        ? item.selectedVariant.salePrice ?? item.selectedVariant.price
+        : item.product.salePrice ?? item.product.price,
     }));
     const url = getBagOrderWhatsAppUrl(
       bagItems,
@@ -450,11 +454,13 @@ export default function CartDrawer() {
                   </div>
                 ) : (
                   items.map((item) => {
-                    const itemPrice =
-                      item.product.salePrice ?? item.product.price;
+                    const variantId = item.selectedVariant?.id;
+                    const itemPrice = item.selectedVariant
+                      ? item.selectedVariant.salePrice ?? item.selectedVariant.price
+                      : item.product.salePrice ?? item.product.price;
                     return (
                       <div
-                        key={item.product.id}
+                        key={`${item.product.id}-${variantId || "default"}`}
                         className="py-4 flex gap-4 items-start"
                       >
                         {/* Thumbnail */}
@@ -473,13 +479,19 @@ export default function CartDrawer() {
                               {item.product.name}
                             </h4>
                             <button
-                              onClick={() => removeFromCart(item.product.id)}
+                              onClick={() => removeFromCart(item.product.id, variantId)}
                               aria-label={`Remove ${item.product.name}`}
                               className="text-[#806E5D] hover:text-red-700 transition-colors p-0.5 cursor-pointer"
                             >
                               <Trash2 size={14} />
                             </button>
                           </div>
+
+                          {item.selectedVariant && (
+                            <span className="inline-block mt-0.5 px-2 py-0.5 rounded bg-[#FAF6EE] border border-[#D6A64B]/30 text-[10px] font-semibold text-[#8C6219]">
+                              Option: {item.selectedVariant.label}
+                            </span>
+                          )}
 
                           <div className="text-xs text-[#806E5D] mt-0.5 font-mono">
                             {siteSettings.currencySymbol}{" "}
@@ -500,6 +512,7 @@ export default function CartDrawer() {
                                   updateQuantity(
                                     item.product.id,
                                     item.quantity - 1,
+                                    variantId
                                   )
                                 }
                                 aria-label="Decrease quantity"
@@ -515,6 +528,7 @@ export default function CartDrawer() {
                                   updateQuantity(
                                     item.product.id,
                                     item.quantity + 1,
+                                    variantId
                                   )
                                 }
                                 aria-label="Increase quantity"

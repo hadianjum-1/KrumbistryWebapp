@@ -47,6 +47,7 @@ export default function EditProductPage() {
           trackInventory: p.trackInventory ?? true,
           lowStockThreshold: p.lowStockThreshold ?? 5,
           sortOrder: p.sortOrder ?? 0,
+          variants: Array.isArray(p.variants) ? p.variants : [],
         });
       })
       .catch((err: unknown) => {

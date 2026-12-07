@@ -9,8 +9,12 @@ import {
   Loader2,
   AlertCircle,
   Boxes,
+  Plus,
+  Trash2,
+  Layers,
 } from "lucide-react";
 import ImageUpload from "@/components/admin/ImageUpload";
+import type { ProductVariant } from "@/types";
 
 interface Category {
   id: string;
@@ -42,6 +46,7 @@ export interface ProductFormValues {
   trackInventory: boolean;
   lowStockThreshold: number;
   sortOrder: number;
+  variants: ProductVariant[];
 }
 
 interface ProductFormProps {
@@ -89,6 +94,7 @@ export default function ProductForm({
     trackInventory: initialValues?.trackInventory ?? true,
     lowStockThreshold: initialValues?.lowStockThreshold ?? 5,
     sortOrder: initialValues?.sortOrder ?? 0,
+    variants: Array.isArray(initialValues?.variants) ? initialValues.variants : [],
   });
 
   useEffect(() => {
@@ -144,6 +150,26 @@ export default function ProductForm({
     setIsSaving(true);
 
     try {
+      const cleanedVariants = form.variants
+        .filter((v) => v.label.trim().length > 0)
+        .map((v) => ({
+          ...v,
+          label: v.label.trim(),
+          price: Math.max(0, Number(v.price) || 0),
+          salePrice: v.salePrice && Number(v.salePrice) > 0 ? Number(v.salePrice) : null,
+        }));
+
+      const payload = {
+        ...form,
+        price:
+          form.price > 0
+            ? form.price
+            : cleanedVariants.length > 0
+            ? cleanedVariants[0].price
+            : 0,
+        variants: cleanedVariants,
+      };
+
       const url = isEdit
         ? `/api/admin/products/${productId}`
         : "/api/admin/products";
@@ -152,7 +178,7 @@ export default function ProductForm({
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
@@ -464,6 +490,211 @@ export default function ProductForm({
                 Additional views, interior slices, or packaging shots shown in the gallery thumbnails.
               </p>
             </div>
+          </div>
+
+          {/* Card 4: Product Variations & Option Pricing */}
+          <div className="bg-white border border-[#32190D]/10 rounded-2xl p-6 shadow-xs space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-[#8C6219] flex items-center gap-2">
+                  <Layers size={16} className="text-[#D6A64B]" />
+                  Product Variations &amp; Option Pricing
+                </h2>
+                <p className="text-xs text-[#806E5D] mt-0.5">
+                  Add size, weight, or box variants (e.g., 1 lb, 2 lbs, 3 lbs) — each with its own price. Buyers can pick their preferred option before adding to bag.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setForm((prev) => ({
+                    ...prev,
+                    variants: [
+                      ...prev.variants,
+                      {
+                        id: `var-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                        label: "",
+                        price: prev.price || 0,
+                        salePrice: null,
+                        weight: "",
+                        servings: "",
+                        available: true,
+                      },
+                    ],
+                  }))
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#32190D] text-[#F8F3E9] text-xs font-semibold hover:bg-[#D6A64B] hover:text-[#32190D] transition-colors shrink-0 cursor-pointer"
+              >
+                <Plus size={14} />
+                <span>Add Variant</span>
+              </button>
+            </div>
+
+            {/* Quick Presets */}
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="text-[#806E5D] font-medium">Quick presets:</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const base = form.price > 0 ? form.price : 2500;
+                  setForm((prev) => ({
+                    ...prev,
+                    variants: [
+                      { id: `var-1lb-${Date.now()}`, label: "1 lb", price: base, salePrice: null, weight: "450g", servings: "4-6 slices", available: true },
+                      { id: `var-2lb-${Date.now() + 1}`, label: "2 lbs", price: Math.round(base * 1.9), salePrice: null, weight: "900g", servings: "8-12 slices", available: true },
+                      { id: `var-3lb-${Date.now() + 2}`, label: "3 lbs", price: Math.round(base * 2.75), salePrice: null, weight: "1.35 kg", servings: "14-18 slices", available: true },
+                    ],
+                  }));
+                }}
+                className="px-2.5 py-1 rounded-full border border-[#32190D]/15 bg-[#FAF6EE] text-[#32190D] hover:border-[#D6A64B] transition-colors cursor-pointer"
+              >
+                + Cake Weights (1 lb / 2 lbs / 3 lbs)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const base = form.price > 0 ? form.price : 1200;
+                  setForm((prev) => ({
+                    ...prev,
+                    variants: [
+                      { id: `var-6pc-${Date.now()}`, label: "Box of 6", price: base, salePrice: null, weight: "", servings: "6 pieces", available: true },
+                      { id: `var-12pc-${Date.now() + 1}`, label: "Box of 12", price: Math.round(base * 1.9), salePrice: null, weight: "", servings: "12 pieces", available: true },
+                    ],
+                  }));
+                }}
+                className="px-2.5 py-1 rounded-full border border-[#32190D]/15 bg-[#FAF6EE] text-[#32190D] hover:border-[#D6A64B] transition-colors cursor-pointer"
+              >
+                + Box Sizes (6 pcs / 12 pcs)
+              </button>
+            </div>
+
+            {form.variants.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-[#32190D]/20 bg-[#FAF6EE]/50 p-5 text-center text-xs text-[#806E5D]">
+                No variants added yet. The product will use the single standard price on the right. Click <strong>Add Variant</strong> or a quick preset above to offer multiple sizes/weights with separate prices.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {form.variants.map((variant, idx) => (
+                  <div
+                    key={variant.id}
+                    className="rounded-xl border border-[#32190D]/15 bg-[#FAF6EE]/40 p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#8C6219]">
+                        Variant #{idx + 1}
+                      </span>
+                      <div className="flex items-center gap-3">
+                        <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#32190D] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={variant.available !== false}
+                            onChange={(e) => {
+                              const next = [...form.variants];
+                              next[idx] = { ...next[idx], available: e.target.checked };
+                              setForm((prev) => ({ ...prev, variants: next }));
+                            }}
+                            className="rounded border-[#32190D]/20 text-[#D6A64B] focus:ring-[#D6A64B]"
+                          />
+                          <span>In Stock</span>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              variants: prev.variants.filter((_, i) => i !== idx),
+                            }))
+                          }
+                          className="text-red-600 hover:text-red-800 p-1 rounded hover:bg-red-50 transition-colors cursor-pointer"
+                          title="Remove variant"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
+                      <div className="md:col-span-2">
+                        <label className="block text-[11px] font-semibold text-[#32190D] mb-1">
+                          Option Name *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={variant.label}
+                          onChange={(e) => {
+                            const next = [...form.variants];
+                            next[idx] = { ...next[idx], label: e.target.value };
+                            setForm((prev) => ({ ...prev, variants: next }));
+                          }}
+                          placeholder="e.g. 1 lb, 2 lbs, Box of 6"
+                          className="w-full rounded-lg border border-[#32190D]/15 bg-white px-3 py-2 text-xs text-[#32190D] focus:border-[#D6A64B] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#32190D] mb-1">
+                          Price (Rs.) *
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          required
+                          value={variant.price}
+                          onChange={(e) => {
+                            const next = [...form.variants];
+                            next[idx] = { ...next[idx], price: parseFloat(e.target.value) || 0 };
+                            setForm((prev) => ({ ...prev, variants: next }));
+                          }}
+                          placeholder="2500"
+                          className="w-full rounded-lg border border-[#32190D]/15 bg-white px-3 py-2 text-xs font-mono font-bold text-[#32190D] focus:border-[#D6A64B] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#32190D] mb-1">
+                          Sale Price (Rs.)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={variant.salePrice ?? ""}
+                          onChange={(e) => {
+                            const next = [...form.variants];
+                            next[idx] = {
+                              ...next[idx],
+                              salePrice: e.target.value ? parseFloat(e.target.value) : null,
+                            };
+                            setForm((prev) => ({ ...prev, variants: next }));
+                          }}
+                          placeholder="Optional"
+                          className="w-full rounded-lg border border-[#32190D]/15 bg-white px-3 py-2 text-xs font-mono text-[#32190D] focus:border-[#D6A64B] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#32190D] mb-1">
+                          Servings / Weight
+                        </label>
+                        <input
+                          type="text"
+                          value={variant.servings || ""}
+                          onChange={(e) => {
+                            const next = [...form.variants];
+                            next[idx] = { ...next[idx], servings: e.target.value };
+                            setForm((prev) => ({ ...prev, variants: next }));
+                          }}
+                          placeholder="e.g. 6-8 slices"
+                          className="w-full rounded-lg border border-[#32190D]/15 bg-white px-3 py-2 text-xs text-[#32190D] focus:border-[#D6A64B] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

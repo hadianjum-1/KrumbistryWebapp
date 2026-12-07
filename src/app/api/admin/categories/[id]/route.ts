@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/auth";
 import { categorySchema } from "@/lib/validations";
 import { deleteCategory, getCategoryById, updateCategory } from "@/services/categoryService";
@@ -50,6 +51,8 @@ async function handleUpdate(request: NextRequest, { params }: RouteParams) {
     }
 
     const updated = await updateCategory(id, validated.data);
+    revalidatePath("/");
+    revalidatePath("/menu");
     return NextResponse.json({ success: true, data: updated });
   } catch (error: unknown) {
     console.error("PUT/PATCH /api/admin/categories/[id] error:", error);
@@ -74,6 +77,8 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
 
   try {
     await deleteCategory(id);
+    revalidatePath("/");
+    revalidatePath("/menu");
     return NextResponse.json({ success: true, message: "Category deleted" });
   } catch (error: unknown) {
     console.error("DELETE /api/admin/categories/[id] error:", error);

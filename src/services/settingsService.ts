@@ -13,9 +13,10 @@ export async function getSettings(forceRefresh = false): Promise<SiteSettings> {
   try {
     const records = await db.siteSetting.findMany({
       where: {
-        NOT: {
-          key: { startsWith: "auth_sec_" },
-        },
+        AND: [
+          { NOT: { key: { startsWith: "auth_sec_" } } },
+          { NOT: { key: { startsWith: "product_variants_" } } },
+        ],
       },
     });
     if (records.length > 0) {

@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { initialProducts, initialCategories } from "@/data/mockCatalog";
-import { Product } from "@/types";
+import { Product, ProductVariant } from "@/types";
 
 type ProductWithCategory = Prisma.ProductGetPayload<{
   include: { category: true };
@@ -12,14 +12,66 @@ const PRODUCT_CACHE_TTL_MS = 60 * 1000; // 60 seconds
 let productsQueryCache: { [key: string]: { data: Product[]; expiresAt: number } } = {};
 let productSlugCache: { [slug: string]: { data: Product | null; expiresAt: number } } = {};
 let productIdCache: { [id: string]: { data: Product | null; expiresAt: number } } = {};
+let variantsCache: { map: Record<string, ProductVariant[]>; expiresAt: number } | null = null;
 
 export function invalidateProductsCache() {
   productsQueryCache = {};
   productSlugCache = {};
   productIdCache = {};
+  variantsCache = null;
 }
 
-function mapPrismaProductToDomain(p: ProductWithCategory): Product {
+const VARIANT_KEY_PREFIX = "product_variants_";
+
+async function getVariantsMap(): Promise<Record<string, ProductVariant[]>> {
+  const now = Date.now();
+  if (variantsCache && variantsCache.expiresAt > now) {
+    return variantsCache.map;
+  }
+
+  try {
+    const records = await db.siteSetting.findMany({
+      where: { key: { startsWith: VARIANT_KEY_PREFIX } },
+    });
+    const map: Record<string, ProductVariant[]> = {};
+    for (const rec of records) {
+      const productId = rec.key.slice(VARIANT_KEY_PREFIX.length);
+      try {
+        const parsed = JSON.parse(rec.value);
+        if (Array.isArray(parsed)) {
+          map[productId] = parsed;
+        }
+      } catch {}
+    }
+    variantsCache = { map, expiresAt: now + PRODUCT_CACHE_TTL_MS };
+    return map;
+  } catch {
+    return {};
+  }
+}
+
+export async function getProductVariants(productId: string): Promise<ProductVariant[]> {
+  const map = await getVariantsMap();
+  return map[productId] || [];
+}
+
+async function saveProductVariants(productId: string, variants?: ProductVariant[]): Promise<void> {
+  if (!variants) return;
+  const key = `${VARIANT_KEY_PREFIX}${productId}`;
+  const cleaned = variants.filter((v) => v.label && v.label.trim().length > 0);
+  if (cleaned.length === 0) {
+    await db.siteSetting.deleteMany({ where: { key } });
+  } else {
+    await db.siteSetting.upsert({
+      where: { key },
+      create: { key, value: JSON.stringify(cleaned) },
+      update: { value: JSON.stringify(cleaned) },
+    });
+  }
+  variantsCache = null;
+}
+
+function mapPrismaProductToDomain(p: ProductWithCategory, variants: ProductVariant[] = []): Product {
   return {
     id: p.id,
     name: p.name,
@@ -48,6 +100,7 @@ function mapPrismaProductToDomain(p: ProductWithCategory): Product {
     weight: p.weight,
     servings: p.servings,
     preparationTime: p.preparationTime,
+    variants,
     featured: p.featured,
     bestseller: p.bestseller,
     available: p.available,
@@ -109,7 +162,8 @@ export async function getProducts(options?: {
     });
 
     if (products.length > 0) {
-      const mapped = products.map(mapPrismaProductToDomain);
+      const variantsMap = await getVariantsMap();
+      const mapped = products.map((p) => mapPrismaProductToDomain(p, variantsMap[p.id] || []));
       productsQueryCache[cacheKey] = {
         data: mapped,
         expiresAt: now + PRODUCT_CACHE_TTL_MS,
@@ -157,7 +211,8 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
       include: { category: true },
     });
     if (p) {
-      const mapped = mapPrismaProductToDomain(p);
+      const variants = await getProductVariants(p.id);
+      const mapped = mapPrismaProductToDomain(p, variants);
       productSlugCache[slug] = {
         data: mapped,
         expiresAt: now + PRODUCT_CACHE_TTL_MS,
@@ -189,7 +244,8 @@ export async function getProductById(id: string): Promise<Product | null> {
       include: { category: true },
     });
     if (p) {
-      const mapped = mapPrismaProductToDomain(p);
+      const variants = await getProductVariants(p.id);
+      const mapped = mapPrismaProductToDomain(p, variants);
       productIdCache[id] = {
         data: mapped,
         expiresAt: now + PRODUCT_CACHE_TTL_MS,
@@ -208,68 +264,83 @@ export async function getProductById(id: string): Promise<Product | null> {
   return mock;
 }
 
-export async function createProduct(data: Prisma.ProductUncheckedCreateInput): Promise<Product> {
+export async function createProduct(
+  data: Prisma.ProductUncheckedCreateInput & { variants?: ProductVariant[] }
+): Promise<Product> {
   invalidateProductsCache();
+  const { variants, ...productData } = data;
   const p = await db.product.create({
     data: {
-      name: data.name,
-      slug: data.slug,
-      shortDescription: data.shortDescription,
-      description: data.description,
-      price: data.price,
-      salePrice: data.salePrice,
-      sku: data.sku,
-      categoryId: data.categoryId,
-      mainImage: data.mainImage,
-      gallery: data.gallery || [],
-      ingredients: data.ingredients || [],
-      allergens: data.allergens || [],
-      size: data.size,
-      weight: data.weight,
-      servings: data.servings,
-      preparationTime: data.preparationTime,
-      featured: data.featured ?? false,
-      bestseller: data.bestseller ?? false,
-      available: data.available ?? true,
-      published: data.published ?? true,
-      stockQuantity: data.stockQuantity ?? 100,
-      trackInventory: data.trackInventory ?? true,
-      lowStockThreshold: data.lowStockThreshold ?? 5,
-      sortOrder: data.sortOrder ?? 0,
+      name: productData.name,
+      slug: productData.slug,
+      shortDescription: productData.shortDescription,
+      description: productData.description,
+      price: productData.price,
+      salePrice: productData.salePrice,
+      sku: productData.sku,
+      categoryId: productData.categoryId,
+      mainImage: productData.mainImage,
+      gallery: productData.gallery || [],
+      ingredients: productData.ingredients || [],
+      allergens: productData.allergens || [],
+      size: productData.size,
+      weight: productData.weight,
+      servings: productData.servings,
+      preparationTime: productData.preparationTime,
+      featured: productData.featured ?? false,
+      bestseller: productData.bestseller ?? false,
+      available: productData.available ?? true,
+      published: productData.published ?? true,
+      stockQuantity: productData.stockQuantity ?? 100,
+      trackInventory: productData.trackInventory ?? true,
+      lowStockThreshold: productData.lowStockThreshold ?? 5,
+      sortOrder: productData.sortOrder ?? 0,
     },
     include: { category: true },
   });
 
-  return mapPrismaProductToDomain(p);
+  if (variants && variants.length > 0) {
+    await saveProductVariants(p.id, variants);
+  }
+
+  return mapPrismaProductToDomain(p, variants || []);
 }
 
 export async function updateProduct(
   id: string,
-  data: Prisma.ProductUncheckedUpdateInput
+  data: Prisma.ProductUncheckedUpdateInput & { variants?: ProductVariant[] }
 ): Promise<Product> {
   invalidateProductsCache();
+  const { variants, ...productData } = data;
   const p = await db.product.update({
     where: { id },
-    data,
+    data: productData,
     include: { category: true },
   });
 
-  return mapPrismaProductToDomain(p);
+  if (variants !== undefined) {
+    await saveProductVariants(id, variants);
+  }
+  const latestVariants = variants !== undefined ? variants : await getProductVariants(id);
+
+  return mapPrismaProductToDomain(p, latestVariants);
 }
 
 export async function deleteProduct(id: string): Promise<boolean> {
   invalidateProductsCache();
 
   await db.$transaction(async (tx) => {
-    // Clean up stock movements (which use onDelete: Restrict) before deleting the product
     await tx.stockMovement.deleteMany({
       where: { productId: id },
     });
 
-    // Ensure order items are unlinked cleanly (preserving historical order records)
     await tx.orderItem.updateMany({
       where: { productId: id },
       data: { productId: null },
+    });
+
+    await tx.siteSetting.deleteMany({
+      where: { key: `${VARIANT_KEY_PREFIX}${id}` },
     });
 
     await tx.product.delete({ where: { id } });

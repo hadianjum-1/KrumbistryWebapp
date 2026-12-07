@@ -9,6 +9,16 @@ export interface Category {
   tone?: string;
 }
 
+export interface ProductVariant {
+  id: string;
+  label: string;
+  price: number;
+  salePrice?: number | null;
+  weight?: string;
+  servings?: string;
+  available?: boolean;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -28,6 +38,7 @@ export interface Product {
   weight?: string | null;
   servings?: string | null;
   preparationTime?: string | null;
+  variants?: ProductVariant[];
   featured: boolean;
   bestseller: boolean;
   available: boolean;
@@ -45,6 +56,7 @@ export interface Product {
 export interface CartItem {
   product: Product;
   quantity: number;
+  selectedVariant?: ProductVariant;
   selectedOptions?: Record<string, string>;
   notes?: string;
 }

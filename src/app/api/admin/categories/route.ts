@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/auth";
 import { categorySchema } from "@/lib/validations";
 import { createCategory, getCategories } from "@/services/categoryService";
@@ -39,6 +40,8 @@ export async function POST(request: NextRequest) {
     }
 
     const category = await createCategory(validated.data);
+    revalidatePath("/");
+    revalidatePath("/menu");
     return NextResponse.json({ success: true, data: category }, { status: 201 });
   } catch (error: unknown) {
     console.error("POST /api/admin/categories error:", error);

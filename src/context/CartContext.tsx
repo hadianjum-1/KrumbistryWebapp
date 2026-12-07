@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState, useTransition } from "react";
-import { CartItem, Product } from "@/types";
+import { CartItem, Product, ProductVariant } from "@/types";
 import { siteSettings } from "@/config/site";
 
 interface CartContextType {
@@ -10,9 +10,9 @@ interface CartContextType {
   openCart: () => void;
   closeCart: () => void;
   toggleCart: () => void;
-  addToCart: (product: Product, quantity?: number, notes?: string) => void;
-  removeFromCart: (productId: string) => void;
-  updateQuantity: (productId: string, quantity: number) => void;
+  addToCart: (product: Product, quantity?: number, notes?: string, selectedVariant?: ProductVariant) => void;
+  removeFromCart: (productId: string, variantId?: string) => void;
+  updateQuantity: (productId: string, quantity: number, variantId?: string) => void;
   clearCart: () => void;
   totalItems: number;
   subtotal: number;
@@ -86,9 +86,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const closeCart = () => setIsOpen(false);
   const toggleCart = () => setIsOpen((prev) => !prev);
 
-  const addToCart = (product: Product, quantity = 1, notes?: string) => {
+  const addToCart = (product: Product, quantity = 1, notes?: string, selectedVariant?: ProductVariant) => {
     setItems((prev) => {
-      const existingIndex = prev.findIndex((item) => item.product.id === product.id);
+      const targetVariantId = selectedVariant?.id || undefined;
+      const existingIndex = prev.findIndex(
+        (item) =>
+          item.product.id === product.id &&
+          (item.selectedVariant?.id || undefined) === targetVariantId
+      );
       if (existingIndex > -1) {
         const updated = [...prev];
         const existing = updated[existingIndex];
@@ -99,23 +104,34 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         };
         return updated;
       }
-      return [...prev, { product, quantity, notes }];
+      return [...prev, { product, quantity, notes, selectedVariant }];
     });
     setIsOpen(true);
   };
 
-  const removeFromCart = (productId: string) => {
-    setItems((prev) => prev.filter((item) => item.product.id !== productId));
+  const removeFromCart = (productId: string, variantId?: string) => {
+    setItems((prev) =>
+      prev.filter(
+        (item) =>
+          !(
+            item.product.id === productId &&
+            (item.selectedVariant?.id || undefined) === (variantId || undefined)
+          )
+      )
+    );
   };
 
-  const updateQuantity = (productId: string, quantity: number) => {
+  const updateQuantity = (productId: string, quantity: number, variantId?: string) => {
     if (quantity <= 0) {
-      removeFromCart(productId);
+      removeFromCart(productId, variantId);
       return;
     }
     setItems((prev) =>
       prev.map((item) =>
-        item.product.id === productId ? { ...item, quantity } : item
+        item.product.id === productId &&
+        (item.selectedVariant?.id || undefined) === (variantId || undefined)
+          ? { ...item, quantity }
+          : item
       )
     );
   };
@@ -126,10 +142,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
 
-  const subtotal = items.reduce(
-    (sum, item) => sum + (item.product.salePrice ?? item.product.price) * item.quantity,
-    0
-  );
+  const subtotal = items.reduce((sum, item) => {
+    const unitPrice = item.selectedVariant
+      ? item.selectedVariant.salePrice ?? item.selectedVariant.price
+      : item.product.salePrice ?? item.product.price;
+    return sum + unitPrice * item.quantity;
+  }, 0);
 
   const deliveryFee =
     subtotal === 0 || subtotal >= deliverySettings.freeDeliveryThreshold

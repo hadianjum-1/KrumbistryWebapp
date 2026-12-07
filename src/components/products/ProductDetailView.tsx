@@ -21,7 +21,7 @@ import {
   Star,
   Users,
 } from "lucide-react";
-import { Product } from "@/types";
+import { Product, ProductVariant } from "@/types";
 import { siteSettings } from "@/config/site";
 import { useCart } from "@/context/CartContext";
 import { getProductOrderWhatsAppUrl } from "@/lib/whatsapp";
@@ -36,6 +36,12 @@ export default function ProductDetailView({
   product,
   relatedProducts,
 }: ProductDetailViewProps) {
+  const variants = Array.isArray(product.variants) ? product.variants : [];
+  const defaultVariant =
+    variants.find((v) => v.available !== false) || variants[0] || null;
+  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(
+    defaultVariant
+  );
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [specialNotes, setSpecialNotes] = useState("");
@@ -84,7 +90,20 @@ export default function ProductDetailView({
     };
   }, [product.slug]);
 
-  const currentPrice = product.salePrice ?? product.price;
+  const currentPrice = selectedVariant
+    ? selectedVariant.salePrice ?? selectedVariant.price
+    : product.salePrice ?? product.price;
+
+  const originalPrice = selectedVariant
+    ? selectedVariant.salePrice
+      ? selectedVariant.price
+      : null
+    : product.salePrice
+    ? product.price
+    : null;
+
+  const activeWeight = selectedVariant?.weight || product.weight;
+  const activeServings = selectedVariant?.servings || product.servings;
 
   // Assemble complete image showcase: primary showcase image ALWAYS at index 0, followed by gallery images
   const images = Array.from(
@@ -99,7 +118,7 @@ export default function ProductDetailView({
   const activeImage = images[selectedImageIndex] || product.mainImage || null;
 
   const handleAddToCart = () => {
-    addToCart(product, quantity, specialNotes);
+    addToCart(product, quantity, specialNotes, selectedVariant || undefined);
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 2000);
   };
@@ -115,7 +134,8 @@ export default function ProductDetailView({
   const whatsAppUrl = getProductOrderWhatsAppUrl(
     product,
     quantity,
-    specialNotes
+    specialNotes,
+    selectedVariant || undefined
   );
 
   const handleReviewSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -315,16 +335,64 @@ export default function ProductDetailView({
               <span className="font-serif text-3xl font-semibold text-[#98743A]">
                 {siteSettings.currencySymbol} {currentPrice.toLocaleString()}
               </span>
-              {product.salePrice && (
+              {originalPrice && (
                 <span className="text-lg text-[#806E5D] line-through">
-                  {siteSettings.currencySymbol} {product.price.toLocaleString()}
+                  {siteSettings.currencySymbol} {originalPrice.toLocaleString()}
                 </span>
               )}
               <span className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full font-medium ml-2">
-                {product.available ? "Freshly In Stock" : "Pre-Order Only"}
+                {(selectedVariant ? selectedVariant.available !== false : product.available)
+                  ? "Freshly In Stock"
+                  : "Pre-Order Only"}
               </span>
             </div>
           </div>
+
+          {/* Variant / Size Selector */}
+          {variants.length > 0 && (
+            <div className="bg-white border border-[#32190D]/10 rounded-xl p-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#32190D]">
+                  Select Size / Option
+                </span>
+                {selectedVariant && (
+                  <span className="text-xs font-semibold text-[#8C6219]">
+                    {selectedVariant.label} · {siteSettings.currencySymbol}{" "}
+                    {(selectedVariant.salePrice ?? selectedVariant.price).toLocaleString()}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {variants.map((variant) => {
+                  const isSelected = selectedVariant?.id === variant.id;
+                  const vPrice = variant.salePrice ?? variant.price;
+                  const isDisabled = variant.available === false;
+                  return (
+                    <button
+                      key={variant.id}
+                      type="button"
+                      disabled={isDisabled}
+                      onClick={() => setSelectedVariant(variant)}
+                      className={`px-3.5 py-2 rounded-lg border text-xs font-semibold transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                        isSelected
+                          ? "bg-[#32190D] text-[#F8F3E9] border-[#32190D] shadow-xs"
+                          : "bg-[#FAF6EE] text-[#32190D] border-[#32190D]/15 hover:border-[#D6A64B]"
+                      }`}
+                    >
+                      <span>{variant.label}</span>
+                      <span
+                        className={`ml-1.5 font-mono text-[11px] ${
+                          isSelected ? "text-[#D6A64B]" : "text-[#8C6219]"
+                        }`}
+                      >
+                        {siteSettings.currencySymbol} {vPrice.toLocaleString()}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Short & Long Description */}
           <div className="prose prose-sm text-[#806E5D] leading-relaxed border-t border-[#32190D]/10 pt-5">
@@ -338,21 +406,21 @@ export default function ProductDetailView({
 
           {/* Specifications Pills */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 py-4 border-y border-[#32190D]/10">
-            {product.weight && (
+            {activeWeight && (
               <div className="flex items-center gap-2 text-xs text-[#6F5A4B]">
                 <Scale size={16} className="text-[#B88632] shrink-0" />
                 <div>
                   <span className="block text-[10px] text-[#806E5D] uppercase">Weight</span>
-                  <strong>{product.weight}</strong>
+                  <strong>{activeWeight}</strong>
                 </div>
               </div>
             )}
-            {product.servings && (
+            {activeServings && (
               <div className="flex items-center gap-2 text-xs text-[#6F5A4B]">
                 <Users size={16} className="text-[#B88632] shrink-0" />
                 <div>
                   <span className="block text-[10px] text-[#806E5D] uppercase">Servings</span>
-                  <strong>{product.servings}</strong>
+                  <strong>{activeServings}</strong>
                 </div>
               </div>
             )}

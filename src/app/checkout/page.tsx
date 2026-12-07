@@ -162,6 +162,8 @@ export default function CheckoutPage() {
         items: items.map((item) => ({
           productId: item.product.id,
           quantity: item.quantity,
+          variantId: item.selectedVariant?.id,
+          variantLabel: item.selectedVariant?.label,
           notes: item.notes,
         })),
       };
@@ -770,10 +772,13 @@ export default function CheckoutPage() {
                   {/* Selected Creations List */}
                   <div className="px-6 py-4 max-h-[340px] overflow-y-auto divide-y divide-[#32190D]/10">
                     {items.map((item) => {
-                      const unitPrice = item.product.salePrice ?? item.product.price;
+                      const variantId = item.selectedVariant?.id;
+                      const unitPrice = item.selectedVariant
+                        ? item.selectedVariant.salePrice ?? item.selectedVariant.price
+                        : item.product.salePrice ?? item.product.price;
                       return (
                         <div
-                          key={item.product.id}
+                          key={`${item.product.id}-${variantId || "default"}`}
                           className="py-3.5 first:pt-1 last:pb-1 flex gap-3.5"
                         >
                           <div className="w-16 h-16 rounded-xl overflow-hidden border border-[#32190D]/10 bg-[#FAF6EE] shrink-0">
@@ -794,13 +799,19 @@ export default function CheckoutPage() {
                               </Link>
                               <button
                                 type="button"
-                                onClick={() => removeFromCart(item.product.id)}
+                                onClick={() => removeFromCart(item.product.id, variantId)}
                                 aria-label={`Remove ${item.product.name}`}
                                 className="text-[#806E5D] hover:text-red-600 transition-colors p-0.5 cursor-pointer"
                               >
                                 <Trash2 size={13} />
                               </button>
                             </div>
+
+                            {item.selectedVariant && (
+                              <span className="inline-block mt-0.5 px-2 py-0.5 rounded bg-[#FAF6EE] border border-[#D6A64B]/30 text-[10px] font-semibold text-[#8C6219]">
+                                Option: {item.selectedVariant.label}
+                              </span>
+                            )}
 
                             <p className="text-[11px] text-[#806E5D] mt-0.5">
                               {siteSettings.currencySymbol}{" "}
@@ -812,7 +823,7 @@ export default function CheckoutPage() {
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    updateQuantity(item.product.id, item.quantity - 1)
+                                    updateQuantity(item.product.id, item.quantity - 1, variantId)
                                   }
                                   aria-label="Decrease quantity"
                                   className="w-6 h-6 grid place-items-center text-[#32190D] hover:bg-white rounded-l-lg transition-colors cursor-pointer"
@@ -825,7 +836,7 @@ export default function CheckoutPage() {
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    updateQuantity(item.product.id, item.quantity + 1)
+                                    updateQuantity(item.product.id, item.quantity + 1, variantId)
                                   }
                                   aria-label="Increase quantity"
                                   className="w-6 h-6 grid place-items-center text-[#32190D] hover:bg-white rounded-r-lg transition-colors cursor-pointer"

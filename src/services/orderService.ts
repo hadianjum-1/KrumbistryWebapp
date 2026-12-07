@@ -1,6 +1,7 @@
 import { OrderSource, OrderStatus, PaymentMethod, PaymentStatus, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getSettings } from "@/services/settingsService";
+import { getProductVariants } from "@/services/productService";
 import { initialProducts } from "@/data/mockCatalog";
 
 export interface CreateOrderInput {
@@ -13,6 +14,8 @@ export interface CreateOrderInput {
   items: Array<{
     productId: string;
     quantity: number;
+    variantId?: string;
+    variantLabel?: string;
     notes?: string;
   }>;
 }
@@ -68,6 +71,7 @@ export async function createOrder(input: CreateOrderInput) {
     unitPrice: number;
     quantity: number;
     totalPrice: number;
+    selectedOptions?: string;
     notes?: string;
   }> = [];
 
@@ -80,16 +84,36 @@ export async function createOrder(input: CreateOrderInput) {
       throw new Error(`Product ${matched.name} is currently out of stock.`);
     }
 
-    const itemTotal = matched.price * item.quantity;
+    let unitPrice = matched.price;
+    let selectedOptions: string | undefined;
+
+    if (item.variantId || item.variantLabel) {
+      const variants = await getProductVariants(matched.id);
+      const matchedVariant = variants.find(
+        (v) =>
+          (item.variantId && v.id === item.variantId) ||
+          (item.variantLabel && v.label.toLowerCase() === item.variantLabel.toLowerCase())
+      );
+      if (matchedVariant) {
+        if (matchedVariant.available === false) {
+          throw new Error(`Option "${matchedVariant.label}" for ${matched.name} is currently out of stock.`);
+        }
+        unitPrice = matchedVariant.salePrice ?? matchedVariant.price;
+        selectedOptions = matchedVariant.label;
+      }
+    }
+
+    const itemTotal = unitPrice * item.quantity;
     subtotal += itemTotal;
 
     orderItemsData.push({
       productId: matched.id,
       productName: matched.name,
       productSku: matched.sku,
-      unitPrice: matched.price,
+      unitPrice,
       quantity: item.quantity,
       totalPrice: itemTotal,
+      selectedOptions,
       notes: item.notes,
     });
   }
@@ -134,6 +158,7 @@ export async function createOrder(input: CreateOrderInput) {
               unitPrice: item.unitPrice,
               quantity: item.quantity,
               totalPrice: item.totalPrice,
+              selectedOptions: item.selectedOptions,
               notes: item.notes,
             })),
           },

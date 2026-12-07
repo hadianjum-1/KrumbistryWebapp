@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { productSchema } from "@/lib/validations";
@@ -65,6 +66,9 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     }
 
     const updated = await updateProduct(id, data);
+    revalidatePath("/");
+    revalidatePath("/menu");
+    revalidatePath(`/menu/${updated.slug}`);
     return NextResponse.json({ success: true, data: updated });
   } catch (error: unknown) {
     console.error("PATCH /api/admin/products/[id] error:", error);
@@ -89,6 +93,8 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
 
   try {
     await deleteProduct(id);
+    revalidatePath("/");
+    revalidatePath("/menu");
     return NextResponse.json({ success: true, message: "Product deleted" });
   } catch (error: unknown) {
     console.error("DELETE /api/admin/products/[id] error:", error);

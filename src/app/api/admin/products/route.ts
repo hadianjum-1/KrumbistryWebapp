@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getAdminSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { productSchema } from "@/lib/validations";
@@ -79,6 +80,8 @@ export async function POST(request: NextRequest) {
       slug,
       sku,
     });
+    revalidatePath("/");
+    revalidatePath("/menu");
     return NextResponse.json({ success: true, data: newProduct }, { status: 201 });
   } catch (error: unknown) {
     console.error("POST /api/admin/products error:", error);

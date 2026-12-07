@@ -13,6 +13,8 @@ import FeedbackWidget from "@/components/feedback/FeedbackWidget";
 import { SITE_MODE } from "@/config/site-mode";
 import ComingSoon from "@/components/ComingSoon";
 
+export const dynamic = "force-dynamic";
+
 export default function HomePage() {
   if (SITE_MODE.comingSoon) {
     return <ComingSoon />;
