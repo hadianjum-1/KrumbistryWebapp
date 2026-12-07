@@ -20,6 +20,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { posDb, type CachedProduct, type CachedCategory } from "@/lib/posDb";
+import type { ProductVariant } from "@/types";
 import {
   checkBackendReachable,
   syncDownCatalog,
@@ -32,6 +33,7 @@ import TrialPaymentPopup from "@/components/pos/TrialPaymentPopup";
 interface CartItem {
   product: CachedProduct;
   quantity: number;
+  selectedVariant?: ProductVariant;
   notes?: string;
 }
 
@@ -66,6 +68,9 @@ export default function POSPage() {
 
   // Completed Receipt Modal
   const [activeReceipt, setActiveReceipt] = useState<ReceiptData | null>(null);
+
+  // Variant Picker Modal
+  const [variantModalProduct, setVariantModalProduct] = useState<CachedProduct | null>(null);
 
   // Staff and device
   const [staff, setStaff] = useState<{ id: string; name: string; role: string } | null>(null);
@@ -134,7 +139,9 @@ export default function POSPage() {
   // Calculations
   const subtotal = useMemo(() => {
     return cart.reduce((sum, item) => {
-      const price = item.product.salePrice ?? item.product.price;
+      const price = item.selectedVariant
+        ? item.selectedVariant.salePrice ?? item.selectedVariant.price
+        : item.product.salePrice ?? item.product.price;
       return sum + price * item.quantity;
     }, 0);
   }, [cart]);
@@ -149,25 +156,42 @@ export default function POSPage() {
   }, [paymentMethod, amountReceived, grandTotal]);
 
   // Cart operations
-  const addToCart = (product: CachedProduct) => {
+  const handleProductTap = (product: CachedProduct) => {
+    if (Array.isArray(product.variants) && product.variants.length > 0) {
+      setVariantModalProduct(product);
+      return;
+    }
+    addToCart(product);
+  };
+
+  const addToCart = (product: CachedProduct, selectedVariant?: ProductVariant) => {
+    const targetVariantId = selectedVariant?.id || undefined;
     setCart((prev) => {
-      const existing = prev.find((item) => item.product.id === product.id);
+      const existing = prev.find(
+        (item) =>
+          item.product.id === product.id &&
+          (item.selectedVariant?.id || undefined) === targetVariantId
+      );
       if (existing) {
         return prev.map((item) =>
-          item.product.id === product.id
+          item.product.id === product.id &&
+          (item.selectedVariant?.id || undefined) === targetVariantId
             ? { ...item, quantity: item.quantity + 1 }
             : item
         );
       }
-      return [...prev, { product, quantity: 1 }];
+      return [...prev, { product, quantity: 1, selectedVariant }];
     });
   };
 
-  const updateQuantity = (productId: string, delta: number) => {
+  const updateQuantity = (productId: string, delta: number, variantId?: string) => {
     setCart((prev) =>
       prev
         .map((item) => {
-          if (item.product.id === productId) {
+          if (
+            item.product.id === productId &&
+            (item.selectedVariant?.id || undefined) === (variantId || undefined)
+          ) {
             const newQty = item.quantity + delta;
             return newQty > 0 ? { ...item, quantity: newQty } : null;
           }
@@ -177,8 +201,16 @@ export default function POSPage() {
     );
   };
 
-  const removeFromCart = (productId: string) => {
-    setCart((prev) => prev.filter((item) => item.product.id !== productId));
+  const removeFromCart = (productId: string, variantId?: string) => {
+    setCart((prev) =>
+      prev.filter(
+        (item) =>
+          !(
+            item.product.id === productId &&
+            (item.selectedVariant?.id || undefined) === (variantId || undefined)
+          )
+      )
+    );
   };
 
   const clearCart = () => {
@@ -216,10 +248,16 @@ export default function POSPage() {
         customerPhone,
         items: cart.map((i) => ({
           productId: i.product.id,
-          productName: i.product.name,
+          productName: i.selectedVariant
+            ? `${i.product.name} (${i.selectedVariant.label})`
+            : i.product.name,
           productSku: i.product.sku,
           quantity: i.quantity,
-          unitPrice: i.product.salePrice ?? i.product.price,
+          unitPrice: i.selectedVariant
+            ? i.selectedVariant.salePrice ?? i.selectedVariant.price
+            : i.product.salePrice ?? i.product.price,
+          variantId: i.selectedVariant?.id,
+          variantLabel: i.selectedVariant?.label,
           notes: i.notes,
         })),
         subtotal,
@@ -248,13 +286,20 @@ export default function POSPage() {
         deviceCode,
         customerName,
         customerPhone,
-        items: cart.map((i) => ({
-          name: i.product.name,
-          quantity: i.quantity,
-          unitPrice: i.product.salePrice ?? i.product.price,
-          totalPrice: (i.product.salePrice ?? i.product.price) * i.quantity,
-          notes: i.notes,
-        })),
+        items: cart.map((i) => {
+          const unitPrice = i.selectedVariant
+            ? i.selectedVariant.salePrice ?? i.selectedVariant.price
+            : i.product.salePrice ?? i.product.price;
+          return {
+            name: i.selectedVariant
+              ? `${i.product.name} (${i.selectedVariant.label})`
+              : i.product.name,
+            quantity: i.quantity,
+            unitPrice,
+            totalPrice: unitPrice * i.quantity,
+            notes: i.notes,
+          };
+        }),
         subtotal,
         discount,
         discountReason,
@@ -357,7 +402,10 @@ export default function POSPage() {
           ) : (
             <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-3">
               {filteredProducts.map((product) => {
-                const currentPrice = product.salePrice ?? product.price;
+                const hasVariants = Array.isArray(product.variants) && product.variants.length > 0;
+                const currentPrice = hasVariants
+                  ? Math.min(...product.variants!.map((v) => v.salePrice ?? v.price))
+                  : product.salePrice ?? product.price;
                 const isOutOfStock = product.trackInventory && product.stockQuantity <= 0;
 
                 return (
@@ -365,7 +413,7 @@ export default function POSPage() {
                     key={product.id}
                     type="button"
                     disabled={isOutOfStock}
-                    onClick={() => addToCart(product)}
+                    onClick={() => handleProductTap(product)}
                     className={`group relative flex flex-col justify-between rounded-2xl border bg-white p-3.5 text-left transition-all duration-200 outline-none ${
                       isOutOfStock
                         ? "border-red-200 opacity-60 cursor-not-allowed bg-red-50/20"
@@ -420,11 +468,16 @@ export default function POSPage() {
                     <div className="mt-3 flex items-center justify-between pt-2 border-t border-gray-100">
                       <div>
                         <span className="text-sm font-bold text-[#32190D]">
-                          Rs. {currentPrice.toLocaleString()}
+                          {hasVariants ? "From " : ""}Rs. {currentPrice.toLocaleString()}
                         </span>
-                        {product.salePrice && (
+                        {!hasVariants && product.salePrice && (
                           <span className="ml-1.5 text-[10px] text-gray-400 line-through">
                             Rs. {product.price.toLocaleString()}
+                          </span>
+                        )}
+                        {hasVariants && (
+                          <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-[#FAF6EE] border border-[#D6A64B]/40 text-[9px] font-bold text-[#8C6219]">
+                            {product.variants!.length} options
                           </span>
                         )}
                       </div>
@@ -492,17 +545,25 @@ export default function POSPage() {
               </div>
             ) : (
               cart.map((item) => {
-                const itemPrice = item.product.salePrice ?? item.product.price;
+                const variantId = item.selectedVariant?.id;
+                const itemPrice = item.selectedVariant
+                  ? item.selectedVariant.salePrice ?? item.selectedVariant.price
+                  : item.product.salePrice ?? item.product.price;
                 const lineTotal = itemPrice * item.quantity;
 
                 return (
-                  <div key={item.product.id} className="py-2.5">
+                  <div key={`${item.product.id}-${variantId || "default"}`} className="py-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <h4 className="text-xs font-semibold text-[#32190D] truncate">
                           {item.product.name}
                         </h4>
-                        <p className="text-[10px] text-gray-400">
+                        {item.selectedVariant && (
+                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-[#FAF6EE] border border-[#D6A64B]/30 text-[10px] font-semibold text-[#8C6219]">
+                            {item.selectedVariant.label}
+                          </span>
+                        )}
+                        <p className="text-[10px] text-gray-400 mt-0.5">
                           Rs. {itemPrice.toLocaleString()} each
                         </p>
                       </div>
@@ -517,7 +578,7 @@ export default function POSPage() {
                       <div className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50/70 p-1">
                         <button
                           type="button"
-                          onClick={() => updateQuantity(item.product.id, -1)}
+                          onClick={() => updateQuantity(item.product.id, -1, variantId)}
                           className="w-5 h-5 rounded flex items-center justify-center text-gray-600 hover:bg-white hover:shadow-xs transition-all"
                         >
                           <Minus size={12} />
@@ -527,7 +588,7 @@ export default function POSPage() {
                         </span>
                         <button
                           type="button"
-                          onClick={() => updateQuantity(item.product.id, 1)}
+                          onClick={() => updateQuantity(item.product.id, 1, variantId)}
                           className="w-5 h-5 rounded flex items-center justify-center text-gray-600 hover:bg-white hover:shadow-xs transition-all"
                         >
                           <Plus size={12} />
@@ -536,7 +597,7 @@ export default function POSPage() {
 
                       <button
                         type="button"
-                        onClick={() => removeFromCart(item.product.id)}
+                        onClick={() => removeFromCart(item.product.id, variantId)}
                         className="text-gray-400 hover:text-red-600 p-1 transition-colors"
                       >
                         <Trash2 size={14} />
@@ -935,6 +996,71 @@ export default function POSPage() {
               >
                 {isProcessing ? "Processing..." : "Complete & Print Receipt"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Variant Picker Modal */}
+      {variantModalProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl border border-[#32190D]/10">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+              <div>
+                <h3 className="font-serif text-lg font-bold text-[#32190D]">
+                  Select Variant
+                </h3>
+                <p className="text-xs text-[#806E5D] mt-0.5">
+                  {variantModalProduct.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVariantModalProduct(null)}
+                className="text-gray-400 hover:text-gray-700 text-sm font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-2.5">
+              {(variantModalProduct.variants || []).map((variant) => {
+                const vPrice = variant.salePrice ?? variant.price;
+                const disabled = variant.available === false;
+                return (
+                  <button
+                    key={variant.id}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => {
+                      addToCart(variantModalProduct, variant);
+                      setVariantModalProduct(null);
+                    }}
+                    className="w-full flex items-center justify-between p-3.5 rounded-2xl border border-[#32190D]/15 bg-[#FAF6EE]/60 hover:border-[#D6A64B] hover:bg-[#FAF6EE] transition-all text-left cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-[#32190D]">
+                        {variant.label}
+                      </p>
+                      {(variant.servings || variant.weight) && (
+                        <p className="text-[11px] text-[#806E5D]">
+                          {[variant.weight, variant.servings].filter(Boolean).join(" · ")}
+                        </p>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <span className="font-mono text-sm font-bold text-[#8C6219]">
+                        Rs. {vPrice.toLocaleString()}
+                      </span>
+                      {variant.salePrice && (
+                        <span className="block text-[10px] text-gray-400 line-through">
+                          Rs. {variant.price.toLocaleString()}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

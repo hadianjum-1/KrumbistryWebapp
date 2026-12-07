@@ -44,6 +44,8 @@ export default function POSLayout({ children }: POSLayoutProps) {
   } | null>(null);
   const [deviceCode, setDeviceCode] = useState("POS-01");
 
+  const isLoginPage = pathname === "/pos/login";
+
   // Load session & device info
   useEffect(() => {
     setDeviceCode(getLocalDeviceCode());
@@ -55,6 +57,8 @@ export default function POSLayout({ children }: POSLayoutProps) {
         .then(() => console.log("POS Service Worker registered"))
         .catch((err) => console.warn("SW register non-fatal:", err));
     }
+
+    if (isLoginPage) return;
 
     // Fast check: Read cached local staff first so the UI never blocks or shows empty
     const localStaffStr = localStorage.getItem("krumbistry_pos_active_staff");
@@ -102,10 +106,11 @@ export default function POSLayout({ children }: POSLayoutProps) {
     checkPending();
     const interval = setInterval(checkPending, 15000);
     return () => clearInterval(interval);
-  }, []);
+  }, [isLoginPage]);
 
   // Health and connectivity probe (runs on mount and on browser online/offline events)
   useEffect(() => {
+    if (isLoginPage) return;
     let active = true;
 
     const evaluateConnectivity = async () => {
@@ -165,7 +170,7 @@ export default function POSLayout({ children }: POSLayoutProps) {
       window.removeEventListener("offline", evaluateConnectivity);
       clearInterval(probeTimer);
     };
-  }, []);
+  }, [isLoginPage]);
 
   const handleManualSync = async () => {
     setIsSyncing(true);

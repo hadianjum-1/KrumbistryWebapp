@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requirePosSession, logAudit } from "@/lib/posAuth";
+import { getProductVariants } from "@/services/productService";
 import { PosPaymentMethod, Prisma } from "@prisma/client";
 import { z } from "zod";
 
@@ -14,6 +15,8 @@ const checkoutSchema = z.object({
       z.object({
         productId: z.string(),
         quantity: z.number().int().min(1),
+        variantId: z.string().optional(),
+        variantLabel: z.string().optional(),
         notes: z.string().optional(),
       })
     )
@@ -103,12 +106,12 @@ export async function POST(request: NextRequest) {
     }
 
     // 1. Fetch products & Recalculate Totals from authoritative database prices
-    const productIds = rawItems.map((i) => i.productId);
+    const uniqueProductIds = Array.from(new Set(rawItems.map((i) => i.productId)));
     const dbProducts = await db.product.findMany({
-      where: { id: { in: productIds } },
+      where: { id: { in: uniqueProductIds } },
     });
 
-    if (dbProducts.length !== productIds.length) {
+    if (dbProducts.length !== uniqueProductIds.length) {
       return NextResponse.json(
         { success: false, error: "One or more products were not found in the catalog." },
         { status: 400 }
@@ -123,6 +126,7 @@ export async function POST(request: NextRequest) {
       unitPrice: number;
       quantity: number;
       totalPrice: number;
+      selectedOptions?: string;
       notes?: string;
       trackInventory: boolean;
       currentStock: number;
@@ -149,17 +153,33 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const unitPrice = Number(p.salePrice ?? p.price);
+      let unitPrice = Number(p.salePrice ?? p.price);
+      let selectedOptions: string | undefined;
+
+      if (item.variantId || item.variantLabel) {
+        const variants = await getProductVariants(p.id);
+        const matchedVariant = variants.find(
+          (v) =>
+            (item.variantId && v.id === item.variantId) ||
+            (item.variantLabel && v.label.toLowerCase() === item.variantLabel.toLowerCase())
+        );
+        if (matchedVariant) {
+          unitPrice = Number(matchedVariant.salePrice ?? matchedVariant.price);
+          selectedOptions = matchedVariant.label;
+        }
+      }
+
       const lineTotal = unitPrice * item.quantity;
       calculatedSubtotal += lineTotal;
 
       validatedOrderItems.push({
         productId: p.id,
-        productName: p.name,
+        productName: selectedOptions ? `${p.name} (${selectedOptions})` : p.name,
         productSku: p.sku,
         unitPrice,
         quantity: item.quantity,
         totalPrice: lineTotal,
+        selectedOptions,
         notes: item.notes,
         trackInventory: p.trackInventory,
         currentStock: p.stockQuantity,
@@ -226,6 +246,7 @@ export async function POST(request: NextRequest) {
               unitPrice: item.unitPrice,
               quantity: item.quantity,
               totalPrice: item.totalPrice,
+              selectedOptions: item.selectedOptions,
               notes: item.notes,
             })),
           },

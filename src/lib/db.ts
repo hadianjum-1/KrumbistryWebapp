@@ -49,11 +49,11 @@ function getDatabaseUrl(): string | undefined {
       url.searchParams.delete("channel_binding");
       url.searchParams.set("pgbouncer", "true");
     }
-    url.searchParams.set("connect_timeout", "30");
-    // 60s pool timeout avoids premature P2024 timeouts during cold starts
-    url.searchParams.set("pool_timeout", "60");
-    // Limit to 10 connections per client to prevent Neon pool exhaustion in dev
-    url.searchParams.set("connection_limit", "10");
+    url.searchParams.set("connect_timeout", "15");
+    // 30s pool timeout avoids 60s stalled requests
+    url.searchParams.set("pool_timeout", "30");
+    // Allow 25 concurrent connections per client on Neon PgBouncer
+    url.searchParams.set("connection_limit", "25");
     return url.toString();
   } catch {
     return rawUrl;

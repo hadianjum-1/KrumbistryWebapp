@@ -75,7 +75,9 @@ export async function syncDownCatalog(): Promise<{
 
     // 1. Fetch Products & Categories
     const prodRes = await fetch("/api/pos/products", { cache: "no-store" });
-    if (!prodRes.ok) throw new Error("Failed to fetch products from server");
+    if (!prodRes.ok) {
+      return { success: false, productsCount: 0, categoriesCount: 0, staffCount: 0 };
+    }
     const prodData = await prodRes.json();
 
     if (prodData.success) {
@@ -296,6 +298,8 @@ export async function executePosCheckout(saleInput: {
     productSku: string;
     quantity: number;
     unitPrice: number;
+    variantId?: string;
+    variantLabel?: string;
     notes?: string;
   }>;
   subtotal: number;

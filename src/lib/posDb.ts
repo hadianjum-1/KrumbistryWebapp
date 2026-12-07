@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
+import type { ProductVariant } from "@/types";
 
 export interface CachedProduct {
   id: string;
@@ -17,6 +18,7 @@ export interface CachedProduct {
   stockQuantity: number;
   lowStockThreshold: number;
   isLowStock: boolean;
+  variants?: ProductVariant[];
   updatedAt: string;
 }
 
@@ -50,6 +52,8 @@ export interface PendingSaleItem {
   productSku: string;
   unitPrice: number;
   quantity: number;
+  variantId?: string;
+  variantLabel?: string;
   notes?: string;
 }
 

@@ -1,32 +1,13 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { getProducts } from "@/services/productService";
+import { getCategories } from "@/services/categoryService";
 
 export async function GET() {
   try {
-    const products = await db.product.findMany({
-      where: { published: true },
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      include: {
-        category: {
-          select: {
-            id: true,
-            name: true,
-            slug: true,
-            sortOrder: true,
-          },
-        },
-      },
-    });
-
-    const categories = await db.category.findMany({
-      where: { active: true },
-      orderBy: { sortOrder: "asc" },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-      },
-    });
+    const [products, categories] = await Promise.all([
+      getProducts({ publishedOnly: true }),
+      getCategories(true),
+    ]);
 
     const serializedProducts = products.map((p) => ({
       id: p.id,
@@ -37,14 +18,21 @@ export async function GET() {
       salePrice: p.salePrice ? Number(p.salePrice) : null,
       sku: p.sku,
       categoryId: p.categoryId,
-      categoryName: p.category.name,
-      categorySlug: p.category.slug,
+      categoryName: p.category?.name || "Bakery",
+      categorySlug: p.category?.slug || "bakery",
       mainImage: p.mainImage,
       available: p.available,
-      trackInventory: p.trackInventory,
-      stockQuantity: p.stockQuantity,
-      lowStockThreshold: p.lowStockThreshold,
-      isLowStock: p.trackInventory && p.stockQuantity <= p.lowStockThreshold,
+      trackInventory: p.trackInventory ?? true,
+      stockQuantity: p.stockQuantity ?? 100,
+      lowStockThreshold: p.lowStockThreshold ?? 5,
+      isLowStock: Boolean(p.trackInventory) && (p.stockQuantity ?? 100) <= (p.lowStockThreshold ?? 5),
+      variants: p.variants || [],
+    }));
+
+    const serializedCategories = categories.map((c) => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
     }));
 
     return NextResponse.json(
@@ -52,7 +40,7 @@ export async function GET() {
         success: true,
         timestamp: new Date().toISOString(),
         products: serializedProducts,
-        categories,
+        categories: serializedCategories,
       },
       {
         headers: {
