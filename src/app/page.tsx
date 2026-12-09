@@ -12,6 +12,7 @@ import FeedbackWidget from "@/components/feedback/FeedbackWidget";
 
 import { SITE_MODE } from "@/config/site-mode";
 import ComingSoon from "@/components/ComingSoon";
+import GrandOpeningExperience from "@/components/GrandOpeningExperience";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,7 @@ export default function HomePage() {
   }
   return (
     <main>
+      <GrandOpeningExperience/>
       <Header />
       <Hero />
       <PromiseStrip />
