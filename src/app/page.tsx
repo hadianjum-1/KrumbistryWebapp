@@ -22,7 +22,7 @@ export default function HomePage() {
   }
   return (
     <main>
-      <GrandOpeningExperience/>
+      {/* <GrandOpeningExperience/> */}
       <Header />
       <Hero />
       <PromiseStrip />
