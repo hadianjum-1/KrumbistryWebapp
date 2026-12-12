@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import BusinessEmailExpiredPopup from "@/components/BusinessEmailExpiredPopup";
+
 import {
   Banknote,
   ShoppingBag,
@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { SITE_MODE } from "@/config/site-mode";
 import AdminLocked from "@/components/AdminLocked";
+import BusinessEmailExpiredPopup from "@/components/BusinessEmailExpiredPopup";
 
 interface DashboardData {
   products: {
@@ -193,6 +194,7 @@ export default function AdminDashboardPage() {
         isOwner={true}
         paymentCompleted={false}
       />
+
     <div className="space-y-8">
       {/* Top Welcome & Actions Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#32190D]/10">
