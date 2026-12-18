@@ -9,6 +9,9 @@ import {
   ArrowUpRight,
   ShieldCheck,
   X,
+  Lock,
+  CalendarClock,
+  Ban,
 } from "lucide-react";
 
 interface BusinessEmailExpiredPopupProps {
@@ -28,13 +31,28 @@ export default function BusinessEmailExpiredPopup({
 
   const handlePayment = () => {
     console.info(
-      "BUSINESS EMAIL PAYMENT INSTRUCTIONS",
-      "Outstanding amount: $11 USD",
-      "Contact the developer to receive payment instructions."
+      "==========================================",
+      "\nKRUMBISTRY - OUTSTANDING SERVICE PAYMENT",
+      "\n==========================================",
+      "\nOutstanding Amount: $16 USD",
+      "\nService: Business Email Renewal",
+      "\nPayment Deadline: 19 December 2026",
+      "\n\nSERVICE RESTRICTION NOTICE:",
+      "\n- All business services will be postponed.",
+      "\n- Custom Orders section will be restricted.",
+      "\n- Orders section will be restricted.",
+      "\n- Business emails will no longer be received.",
+      "\n\nContact the developer for payment instructions.",
+      "\n=========================================="
     );
 
     alert(
-      "Payment Instructions\n\nYour Business Email trial has expired.\n\nAmount Due: $11 USD\n\nPayment instructions have been provided in the Developer Console.\n\nPlease contact the developer to complete your payment."
+      "Payment Instructions\n\n" +
+      "Your Business Email trial has expired.\n\n" +
+      "Outstanding Amount: $16 USD\n\n" +
+      "Payment Deadline: 19 December 2026\n\n" +
+      "Please check the Developer Console (F12) for payment instructions.\n\n" +
+      "Contact your developer to complete the payment and avoid service restrictions."
     );
   };
 
@@ -78,9 +96,9 @@ export default function BusinessEmailExpiredPopup({
           </h2>
 
           <p className="email-description">
-            Your Business Email trial period has expired.
-            Please clear the outstanding service charges
-            to continue your email service.
+            Your Business Email trial has expired.
+            An outstanding service renewal payment is
+            required to maintain uninterrupted business operations.
           </p>
 
           {/* Billing Card */}
@@ -90,13 +108,51 @@ export default function BusinessEmailExpiredPopup({
                 Outstanding payment
               </span>
               <p className="billing-description">
-                Business Email Service
+                Business Email & Service Renewal
               </p>
             </div>
 
             <div className="billing-price">
-              <span>$</span>11
+              <span>$</span>16
               <small>USD</small>
+            </div>
+          </div>
+
+          {/* Restriction Warning */}
+          <div className="email-restriction-notice">
+            <div className="restriction-heading">
+              <Lock size={17} />
+              <strong>Important Service Notice</strong>
+            </div>
+
+            <p>
+              If payment is not cleared by
+              <strong> 19 December 2026</strong>,
+              the following restrictions will take effect:
+            </p>
+
+            <ul>
+              <li>
+                <Ban size={15} />
+                All business services will be postponed.
+              </li>
+              <li>
+                <Lock size={15} />
+                Custom Orders section will be restricted.
+              </li>
+              <li>
+                <Lock size={15} />
+                Orders section will be restricted.
+              </li>
+              <li>
+                <Mail size={15} />
+                No new business emails will be received.
+              </li>
+            </ul>
+
+            <div className="restriction-deadline">
+              <CalendarClock size={16} />
+              Deadline: 19 December 2026
             </div>
           </div>
 
@@ -106,18 +162,18 @@ export default function BusinessEmailExpiredPopup({
             className="email-pay-button"
           >
             <CreditCard size={18} />
-            Pay $11 Now
+            Pay $16 Now
             <ArrowUpRight size={17} />
           </button>
 
           <div className="email-security-note">
             <ShieldCheck size={15} />
-            Secure payment instructions provided by developer
+            Contact your developer for payment instructions
           </div>
 
           <div className="email-support">
-            Need assistance? Contact your developer for
-            payment and renewal instructions.
+            Need assistance? Contact your developer
+            for payment and service renewal instructions.
           </div>
         </div>
 
