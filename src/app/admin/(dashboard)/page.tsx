@@ -190,10 +190,10 @@ export default function AdminDashboardPage() {
   return (
 
     <>
-     <BusinessEmailExpiredPopup
+     {/* <BusinessEmailExpiredPopup
         isOwner={true}
         paymentCompleted={false}
-      /> 
+      />  */}
 
     <div className="space-y-8">
       {/* Top Welcome & Actions Bar */}
